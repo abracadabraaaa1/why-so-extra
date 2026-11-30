@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Why So Extra — The Other Me</title>
+  <meta name="description" content="An interactive mirror that shows what happens inside when you react. Joy, sadness and anger take over your reflection — live, in your browser.">
+  <meta name="theme-color" content="#050507">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Link previews (WhatsApp, Instagram, iMessage…) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Why So Extra — The Other Me">
+  <meta property="og:description" content="What happens when your reflection feels everything out loud? An interactive emotion mirror.">
+  <meta property="og:url" content="https://abracadabraaaa1.github.io/why-so-extra/">
+  <meta property="og:image" content="https://abracadabraaaa1.github.io/why-so-extra/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Icons and "Add to Home Screen" -->
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The camera feed (hidden). Everything you see is drawn on the canvas. -->
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="stage" aria-label="Your reflection"></canvas>
+
+  <!-- Text layer on top of the mirror -->
+  <div id="hud" aria-live="polite">
+    <div id="emotion-label"></div>
+    <div id="orb-dots" aria-hidden="true"></div>
+    <div id="caption"></div>
+    <div id="hint"></div>
+  </div>
+
+  <!-- Always-available controls during the experience -->
+  <div id="corner" class="hidden">
+    <button id="btn-restart" class="icon" title="Start again" aria-label="Start again">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9" /><path d="M4 4v4.5h4.5" /></svg>
+    </button>
+  </div>
+
+  <!-- Final screen (the core memory itself is drawn on the canvas) -->
+  <div id="ending" class="hidden">
+    <h2 id="ending-title"></h2>
+    <div class="ending-bottom">
+      <p id="ending-tagline"></p>
+      <div class="buttons">
+        <button id="btn-again">Look again</button>
+        <button id="btn-save" class="secondary">Save my memory</button>
+      </div>
+      <button id="btn-reteach" class="link">Teach it my faces</button>
+    </div>
+  </div>
+
+  <!-- Start screen -->
+  <main id="intro" class="screen">
+    <div class="intro-top">
+      <h1 id="intro-title"></h1>
+      <p class="sub">The Other Me</p>
+    </div>
+    <p class="lede">Some people feel things quietly. Some feel everything, out loud.<br>Look into the mirror and let your emotions take the controls.</p>
+    <div class="buttons">
+      <button id="start" disabled>Loading…</button>
+      <button id="teach" class="secondary" disabled>Teach it my faces</button>
+    </div>
+    <p class="small" id="intro-note">Smile, frown, get angry. Come closer to feel it more.</p>
+    <footer class="credits">
+      <p>Everything runs on your device. Your camera image never leaves it.</p>
+      <p>A <em>Dark Self</em> project · Face tracking: MediaPipe · Expressions: face-api.js</p>
+    </footer>
+  </main>
+
+  <!-- Live detection values (open the page with ?debug, or press D) -->
+  <pre id="debug" class="hidden"></pre>
+
+  <noscript><p class="noscript">This mirror needs JavaScript to run.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
