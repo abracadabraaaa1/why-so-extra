@@ -1,4 +1,6 @@
 :root {
+  /* One font for everything. To use Ellak (licensed), add its @font-face and put 'Ellak' first. */
+  --font: 'Luckiest Guy', 'Outfit', system-ui, sans-serif;
   --ink: #f4f1ea;
   --dim: rgba(244, 241, 234, 0.62);
   --faint: rgba(244, 241, 234, 0.4);
@@ -19,7 +21,9 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font);
+  font-synthesis: none; /* the font has one weight: never fake bold */
+  letter-spacing: 0.02em;
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
@@ -311,7 +315,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 #intro .defs { position: absolute; }
 
 #intro h1 {
-  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-family: var(--font);
   font-weight: 700;
   font-size: clamp(54px, 11vw, 140px);
   line-height: 0.98;
@@ -328,21 +332,22 @@ button:disabled { opacity: 0.45; cursor: default; }
 #intro h1 .w3 { color: #4D86FF; }
 
 #intro .sub {
-  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-family: var(--font);
   font-weight: 500;
   font-size: clamp(13px, 1.5vw, 17px);
   letter-spacing: 0.55em;
   text-indent: 0.55em;
   color: var(--chalk-soft);
 }
-#intro .lede { font-weight: 300; color: var(--chalk); opacity: 0.86; }
+#intro .lede { font-weight: 400; color: var(--chalk); opacity: 0.86; max-width: 38em; }
+#intro .small { max-width: 34em; }
 #intro .small { color: var(--chalk-soft); }
 #intro .small.error { color: #FF9A8A; }
 #intro .credits { color: var(--chalk-faint); }
 
 /* Start button: a calm chalk-white pill with a slow emotion-coloured glow */
 #intro button.primary {
-  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-family: var(--font);
   font-weight: 600;
   font-size: 19px;
   letter-spacing: 0.04em;
@@ -357,6 +362,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* The crayon marks drift slowly around the edges, behind the text */
 #intro .marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
 #intro .mark { position: absolute; overflow: visible; opacity: 0.78; animation: mark-drift 9s ease-in-out infinite; }
+/* the marks can be grabbed and thrown (see makeMarksPlayful in js/app.js) */
+#intro .mark { pointer-events: auto; cursor: grab; touch-action: none; will-change: translate; }
+#intro .mark.grabbed { cursor: grabbing; opacity: 1; animation-play-state: paused; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
 #intro .m-joy   { --r: -6deg; left: 3%;   top: 4%;     width: clamp(170px, 24vw, 340px); }
 #intro .m-anger { --r: 8deg;  right: 2%;  top: 9%;     width: clamp(150px, 21vw, 300px); animation-delay: -3s; }
 #intro .m-sad   { --r: -4deg; right: 12%; bottom: -2%; width: clamp(160px, 22vw, 320px); animation-delay: -6s; }
