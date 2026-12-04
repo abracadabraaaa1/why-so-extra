@@ -39,7 +39,7 @@ const TEXT = {
 
 const TIMING = {
   mirror: 4,         // seconds of calm grey mirror
-  takeoverMax: 13,   // longest the takeover can last
+  takeoverMax: Infinity, // no time limit: the takeover ends when 6 orbs are collected
   absorb: 1.2,       // orbs fly back into her face
   clip: 1.2,         // length of each replayed reaction
 };
@@ -50,7 +50,7 @@ const CAPTURE = {
   delay: 0.4,        // record a little after the peak, so the clip shows the full reaction
   cooldown: 1.0,     // minimum seconds between two orbs
   maxOrbs: 6,
-  perEmotion: 2,     // forces variety: max orbs of the same emotion
+  perEmotion: 6,     // any mix of emotions can fill the 6 orbs
 };
 
 // ---------- Setup ----------
