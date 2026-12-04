@@ -14,9 +14,11 @@
 //    values miss, and keep working when glasses make the eyebrow muscles unreliable.
 //
 //  Two ways to turn those numbers into an emotion:
-//  1. TAUGHT FACES (best): she shows the mirror each emotion once ("Teach it my faces"),
-//     and it compares her face to her own examples. Saved in this browser.
-//  2. RECIPES (fallback for anyone who hasn't taught it): a fixed weighted mix.
+//  1. RECIPES: a fixed weighted mix, works for anyone from the first second.
+//  2. LEARNED FACES: while she uses the mirror, every moment where the recipe AND the
+//     trained model are both clearly sure becomes an example of *her* face for that
+//     emotion (silently, no extra screens). Later, subtler versions of her own
+//     expressions match those examples. Saved in this browser, so it improves each visit.
 //
 //  To tune: press D during the experience to see every value live.
 
@@ -70,10 +72,19 @@ const DEAD_ZONE = 0.12;
 const ATTACK = 0.07;
 const RELEASE = 0.3;
 
-// Values ignored when comparing to taught faces: blinking and eye direction are just noise,
+// Values ignored when comparing to learned faces: blinking and eye direction are just noise,
 // and eye squint / wide flicker with glasses (reflections on the lenses).
 const IGNORED = /^(_neutral|eyeBlink|eyeLook|eyeSquint|eyeWide)/;
 const STORE_KEY = 'tenfe3il.faces.v3';
+
+// Silent learning: when to keep a moment as an example of her face.
+const MODEL_KEY = { joy: 'm_happy', sadness: 'm_sad', anger: 'm_angry' };
+const LEARN = {
+  recipe: 0.7,   // the rules must be this sure…
+  model: 0.6,    // …and the trained model must agree this much…
+  others: 0.25,  // …while no other emotion shows above this
+  samples: 24,   // frames collected before the example is (re)built
+};
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const zeros = () => Object.fromEntries(EMOTION_KEYS.map((k) => [k, 0]));
@@ -115,7 +126,8 @@ export function faceGeometry(lm, vw, vh) {
 
 export class EmotionReader {
   constructor() {
-    this.templates = loadTemplates(); // her taught faces: { joy: {value: change, …}, … }
+    this.templates = loadTemplates(); // her learned faces: { joy: {value: change, …}, … }
+    this.learning = {};               // frames being collected right now
     this.reset();
   }
 
@@ -134,35 +146,54 @@ export class EmotionReader {
     return Object.assign(m, extra);
   }
 
-  // Builds her personal examples from the teaching step.
-  // neutral / examples = average values while she held each face.
-  // Only the values that clearly changed are kept, so unrelated flicker
-  // (glasses reflections, talking) can't spoil the comparison.
-  // Returns the emotions that were learned (a face that barely moved is skipped).
-  learn(neutral, examples) {
-    const templates = {};
+  // Silent learning, called every frame during the takeover.
+  // m = all values this frame, recipe = what the rules alone say (0..1).
+  // A frame counts only when the rules and the trained model clearly agree on one
+  // emotion, so a wrong guess can't teach the mirror the wrong face.
+  autoLearn(m, recipe) {
+    if (!this.samples) return; // her relaxed face isn't known yet
     for (const key of EMOTION_KEYS) {
-      const avg = examples[key];
-      if (!avg) continue;
-      const diff = {};
-      let biggest = 0, len = 0;
-      for (const name in avg) {
+      if (m[MODEL_KEY[key]] === undefined) return; // trained model not loaded: don't learn
+      if (recipe[key] < LEARN.recipe || m[MODEL_KEY[key]] < LEARN.model) continue;
+      if (EMOTION_KEYS.some((k) => k !== key && recipe[k] > LEARN.others)) continue;
+      const acc = (this.learning[key] ||= { sum: {}, n: 0 });
+      for (const name in m) {
         if (IGNORED.test(name)) continue;
-        diff[name] = avg[name] - (neutral[name] || 0);
-        biggest = Math.max(biggest, Math.abs(diff[name]));
+        acc.sum[name] = (acc.sum[name] || 0) + (m[name] - (this.baseline[name] || 0));
       }
-      const T = {};
-      for (const name in diff) {
-        if (Math.abs(diff[name]) >= biggest * 0.15) { T[name] = diff[name]; len += diff[name] ** 2; }
+      acc.n++;
+      if (acc.n >= LEARN.samples) {
+        this.absorb(key, acc);
+        this.learning[key] = { sum: {}, n: 0 };
       }
-      if (Math.sqrt(len) > 0.12) templates[key] = T;
     }
-    this.templates = templates;
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(templates)); } catch { /* private window: works until reload */ }
-    return Object.keys(templates);
   }
 
-  // How much her face right now looks like her taught example (0..1).
+  // Turns collected frames into her example for that emotion, blended with
+  // any example from earlier visits, and saves it in this browser.
+  absorb(key, acc) {
+    const diff = {};
+    for (const name in acc.sum) diff[name] = acc.sum[name] / acc.n;
+    const old = this.templates[key];
+    if (old) {
+      for (const name of new Set([...Object.keys(diff), ...Object.keys(old)])) {
+        diff[name] = 0.5 * (diff[name] || 0) + 0.5 * (old[name] || 0);
+      }
+    }
+    // Keep only the values that clearly moved, so unrelated flicker
+    // (glasses reflections, talking) can't spoil the comparison.
+    let biggest = 0, len = 0;
+    for (const name in diff) biggest = Math.max(biggest, Math.abs(diff[name]));
+    const T = {};
+    for (const name in diff) {
+      if (Math.abs(diff[name]) >= biggest * 0.15) { T[name] = diff[name]; len += diff[name] ** 2; }
+    }
+    if (Math.sqrt(len) < 0.12) return;
+    this.templates[key] = T;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(this.templates)); } catch { /* private window: works until reload */ }
+  }
+
+  // How much her face right now looks like her learned example (0..1).
   // proj = how far along the way to that face she is; cos = is it the same *kind* of face.
   templateScore(m, T) {
     let dot = 0, tt = 0, vv = 0;
@@ -175,7 +206,8 @@ export class EmotionReader {
     if (tt < 1e-6 || vv < 1e-6) return 0;
     const proj = dot / tt;
     const cos = dot / Math.sqrt(tt * vv);
-    return clamp01(proj * 1.5) * clamp01((cos - 0.3) / 0.35);
+    // ×2.2: about half of her full expression already counts as the whole emotion
+    return clamp01(proj * 2.2) * clamp01((cos - 0.3) / 0.35);
   }
 
   // Called during the calm mirror phase: learns what "neutral" looks like on her face,
@@ -201,17 +233,19 @@ export class EmotionReader {
       this.shapes = m;
       const change = (name) => Math.max(0, (m[name] || 0) - (this.baseline[name] || 0));
 
+      const recipe = {};
       for (const key of EMOTION_KEYS) {
         let forIt = 0, against = 0;
         for (const [name, weight] of Object.entries(RECIPES[key])) forIt += weight * change(name);
         for (const [name, weight] of Object.entries(AGAINST[key])) against += weight * change(name);
-        t[key] = clamp01((forIt - against) * GAIN[key]);
-        // Taught face: use it when it is more confident, but the "NOT this emotion"
-        // signs still apply, so a taught face can't turn a smile into anger.
+        recipe[key] = t[key] = clamp01((forIt - against) * GAIN[key]);
+        // Learned face: use it when it is more confident, but the "NOT this emotion"
+        // signs still apply, so a learned face can't turn a smile into anger.
         if (this.templates[key]) {
           t[key] = Math.max(t[key], clamp01(this.templateScore(m, this.templates[key]) - against * GAIN[key]));
         }
       }
+      this.autoLearn(m, recipe);
 
       for (const key of EMOTION_KEYS) t[key] = clamp01((t[key] - DEAD_ZONE) / (1 - DEAD_ZONE));
     }
