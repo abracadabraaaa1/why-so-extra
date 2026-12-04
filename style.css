@@ -291,94 +291,175 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 
 /* =========================================================
-   HOME SCREEN: crayon doodles on paper + bouncy hand lettering
+   HOME SCREEN: dark grained paper, abstract crayon marks,
+   rounded hand-lettered title (one colour per word)
    ========================================================= */
 #intro {
-  --paper: #F4EDDD;
-  --pencil: #2E2433;
-  --pencil-soft: #6E5F58;
-  color: var(--pencil);
-  background-color: var(--paper);
+  --night: #141018;
+  --chalk: #F1EADB;
+  --chalk-soft: rgba(241, 234, 219, 0.66);
+  --chalk-faint: rgba(241, 234, 219, 0.38);
+  color: var(--chalk);
+  background-color: var(--night);
   background-image:
-    radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.55), transparent 65%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    radial-gradient(ellipse 45% 40% at 18% 22%, rgba(255, 201, 60, 0.10), transparent 70%),
+    radial-gradient(ellipse 40% 38% at 84% 26%, rgba(255, 75, 51, 0.10), transparent 70%),
+    radial-gradient(ellipse 50% 42% at 70% 86%, rgba(77, 134, 255, 0.13), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .86 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-#intro > :not(.doodles):not(.defs) { position: relative; z-index: 1; }
+#intro > :not(.marks):not(.defs) { position: relative; z-index: 1; }
 #intro .defs { position: absolute; }
 
 #intro h1 {
-  font-family: 'Chewy', 'Outfit', system-ui, sans-serif;
-  font-weight: 400;
-  font-size: clamp(60px, 12vw, 150px);
-  line-height: 0.95;
-  letter-spacing: 0.03em;
+  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(54px, 11vw, 140px);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: var(--pencil);
-  text-shadow: 3px 4px 0 rgba(46, 36, 51, 0.16);
+  color: var(--chalk);
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
 }
-#intro h1 .w { display: inline-block; margin: 0 0.06em; }
-#intro h1 .w1 { color: #F2A100; transform: rotate(-4deg); }
-#intro h1 .w2 { color: #F0442C; transform: rotate(3deg) translateY(-0.04em); }
-#intro h1 .w3 { color: #3D7BFF; transform: rotate(-2deg); }
+#intro h1 .w { display: inline-block; margin: 0 0.05em; }
+#intro h1 .w1 { color: #FFC93C; }
+#intro h1 .w2 { color: #FF4B33; }
+#intro h1 .w3 { color: #4D86FF; }
 
 #intro .sub {
-  font-family: 'Chewy', 'Outfit', system-ui, sans-serif;
-  font-size: clamp(18px, 2.2vw, 26px);
-  letter-spacing: 0.32em;
-  text-indent: 0.32em;
-  color: #9B6BD6;
+  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: clamp(13px, 1.5vw, 17px);
+  letter-spacing: 0.55em;
+  text-indent: 0.55em;
+  color: var(--chalk-soft);
 }
-#intro .lede {
-  font-family: 'Nunito', 'Outfit', system-ui, sans-serif;
-  font-weight: 600;
-  color: var(--pencil);
-  opacity: 1;
-}
-#intro .small { font-family: 'Nunito', 'Outfit', system-ui, sans-serif; color: var(--pencil-soft); }
-#intro .small.error { color: #C0392B; font-weight: 700; }
-#intro .credits { font-family: 'Nunito', 'Outfit', system-ui, sans-serif; color: rgba(46, 36, 51, 0.55); }
+#intro .lede { font-weight: 300; color: var(--chalk); opacity: 0.86; }
+#intro .small { color: var(--chalk-soft); }
+#intro .small.error { color: #FF9A8A; }
+#intro .credits { color: var(--chalk-faint); }
 
-/* Sticker-like start button with a hand-drawn outline */
+/* Start button: a calm chalk-white pill with a slow emotion-coloured glow */
 #intro button.primary {
-  font-family: 'Chewy', 'Outfit', system-ui, sans-serif;
-  font-weight: 400;
-  font-size: 26px;
+  font-family: 'Fredoka', 'Outfit', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 19px;
   letter-spacing: 0.04em;
-  color: var(--pencil);
-  background: #FFD447;
-  border: 3px solid var(--pencil);
-  border-radius: 28px 36px 26px 38px / 34px 26px 38px 28px;
-  padding: 12px 42px 14px;
-  box-shadow: 4px 5px 0 var(--pencil);
-  transform: rotate(-1.5deg);
-  animation: none;
+  color: var(--night);
+  background: var(--chalk);
+  border: 0;
+  border-radius: 999px;
+  padding: 16px 44px;
 }
-#intro button.primary:hover:not(:disabled) { transform: rotate(-1.5deg) translate(-1px, -2px); box-shadow: 6px 8px 0 var(--pencil); }
-#intro button.primary:active:not(:disabled) { transform: rotate(-1.5deg) translate(2px, 3px); box-shadow: 1px 2px 0 var(--pencil); }
-#intro button.primary:disabled { background: #E9E0CC; color: #8A7D70; border-color: #8A7D70; box-shadow: 4px 5px 0 #8A7D70; opacity: 1; }
-#intro button:focus-visible { outline: 3px dashed #3D7BFF; outline-offset: 5px; }
+#intro button.primary:disabled { background: rgba(241, 234, 219, 0.16); color: var(--chalk-soft); opacity: 1; }
 
-/* Doodles float around the edges */
-#intro .doodles { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-#intro .doodle, #intro .accent { position: absolute; overflow: visible; animation: doodle-bob 5s ease-in-out infinite; }
-#intro .d-joy   { --r: -8deg; left: 6%;  top: 9%;     width: clamp(90px, 14vw, 200px); }
-#intro .d-anger { --r: 7deg;  right: 7%; top: 7%;     width: clamp(90px, 13vw, 190px); animation-delay: -1.6s; }
-#intro .d-sad   { --r: -6deg; right: 9%; bottom: 9%;  width: clamp(90px, 13vw, 190px); animation-delay: -3.1s; }
-#intro .a-spark  { --r: 10deg;  left: 17%;  bottom: 24%; width: clamp(34px, 4vw, 56px); animation-delay: -0.8s; }
-#intro .a-spiral { --r: 0deg;   left: 7%;   bottom: 10%; width: clamp(44px, 5vw, 72px); animation-delay: -2.2s; }
-#intro .a-drops  { --r: -8deg;  right: 24%; bottom: 20%; width: clamp(34px, 4vw, 56px); animation-delay: -4s; }
-#intro .a-zig    { --r: -12deg; right: 4%;  top: 46%;    width: clamp(44px, 5vw, 76px); animation-delay: -1.2s; }
-#intro .a-heart  { --r: 8deg;   left: 5%;   top: 48%;    width: clamp(30px, 3.4vw, 48px); animation-delay: -2.7s; }
-@keyframes doodle-bob {
-  0%, 100% { transform: translateY(0) rotate(var(--r)); }
-  50%      { transform: translateY(-8px) rotate(calc(var(--r) + 3deg)); }
+/* The crayon marks drift slowly around the edges, behind the text */
+#intro .marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+#intro .mark { position: absolute; overflow: visible; opacity: 0.78; animation: mark-drift 9s ease-in-out infinite; }
+#intro .m-joy   { --r: -6deg; left: 3%;   top: 4%;     width: clamp(170px, 24vw, 340px); }
+#intro .m-anger { --r: 8deg;  right: 2%;  top: 9%;     width: clamp(150px, 21vw, 300px); animation-delay: -3s; }
+#intro .m-sad   { --r: -4deg; right: 12%; bottom: -2%; width: clamp(160px, 22vw, 320px); animation-delay: -6s; }
+@keyframes mark-drift {
+  0%, 100% { transform: translate(0, 0) rotate(var(--r)); }
+  50%      { transform: translate(4px, -10px) rotate(calc(var(--r) + 2deg)); }
 }
 
-/* Phones and narrow windows: doodles sit in a row above the title */
+/* Phones: marks shrink into the corners and fade back so the text stays readable */
 @media (max-width: 760px) {
-  #intro .doodles { position: static; display: flex; justify-content: center; align-items: flex-end; gap: 5vw; overflow: visible; }
-  #intro .doodle { position: static; width: min(23vw, 110px); }
-  #intro .accent { display: none; }
+  #intro .mark { opacity: 0.5; }
+  #intro .m-joy   { left: -12%; top: 1%;  width: 52vw; }
+  #intro .m-anger { right: -14%; top: 14%; width: 46vw; }
+  #intro .m-sad   { right: auto; left: -10%; bottom: 1%; width: 50vw; }
+}
+
+/* =========================================================
+   THE PROJECTION ROOM: the mirror is projected onto an oval
+   screen in a dim violet room, lit by a small projector lamp
+   ========================================================= */
+:root {
+  --scr-x: 47vw;  --scr-y: 43vh;   /* centre of the screen */
+  --scr-rx: 40vw; --scr-ry: 37vh;  /* half width / half height */
+  --lamp-x: 89vw; --lamp-y: 44vh;  /* the projector lamp */
+}
+@media (orientation: portrait) {
+  :root {
+    --scr-x: 50vw;  --scr-y: 42vh;
+    --scr-rx: 45vw; --scr-ry: 31vh;
+    --lamp-x: 93vw; --lamp-y: 17vh;
+  }
+}
+
+#room {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 40%, #3A1E6E 0%, #26134D 42%, #140A2B 78%, #08040F 100%);
+}
+/* curved walls */
+#room::before, #room::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.05);
+}
+#room::before { left: -20vw; right: -20vw; top: -30vh; bottom: 16vh; }
+#room::after  { left: -36vw; right: -36vw; top: -52vh; bottom: 5vh; border-color: rgba(255, 255, 255, 0.035); }
+/* soft pool of light on the floor */
+#room .floor {
+  position: absolute;
+  left: -10vw; right: -10vw; bottom: -24vh;
+  height: 50vh;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 32%, rgba(214, 150, 255, 0.34), rgba(120, 60, 200, 0.12) 55%, transparent 72%);
+}
+/* the projector lamp and its beam */
+#room .lamp {
+  position: absolute;
+  left: var(--lamp-x); top: var(--lamp-y);
+  width: 26px; height: 26px; margin: -13px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFFDF6 0 30%, #FFE2B8 45%, rgba(255, 200, 140, 0) 72%);
+  box-shadow: 0 0 40px 14px rgba(255, 214, 170, 0.45), 0 0 120px 40px rgba(255, 170, 120, 0.18);
+  animation: lamp-flicker 5s ease-in-out infinite;
+}
+#room .beam {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    var(--lamp-x) var(--lamp-y),
+    calc(var(--scr-x) + var(--scr-rx) * 0.55) calc(var(--scr-y) - var(--scr-ry) * 0.82),
+    calc(var(--scr-x) + var(--scr-rx) * 0.55) calc(var(--scr-y) + var(--scr-ry) * 0.82)
+  );
+  background: linear-gradient(to left, rgba(255, 236, 210, 0) 0%, rgba(255, 236, 210, 0.24) 11%, rgba(255, 214, 180, 0.08) 26%, rgba(255, 214, 180, 0) 40%);
+  filter: blur(8px);
+}
+@keyframes lamp-flicker {
+  0%, 100% { opacity: 1; }
+  47%      { opacity: 0.92; }
+  50%      { opacity: 0.78; }
+  53%      { opacity: 0.95; }
+}
+
+/* the mirror only shows inside the oval screen */
+#stage {
+  -webkit-mask-image: radial-gradient(ellipse var(--scr-rx) var(--scr-ry) at var(--scr-x) var(--scr-y), #000 96%, transparent 100%);
+          mask-image: radial-gradient(ellipse var(--scr-rx) var(--scr-ry) at var(--scr-x) var(--scr-y), #000 96%, transparent 100%);
+}
+/* warm glowing rim around the screen, darker towards the inside edge */
+#screen-rim {
+  position: fixed;
+  left: calc(var(--scr-x) - var(--scr-rx));
+  top: calc(var(--scr-y) - var(--scr-ry));
+  width: calc(var(--scr-rx) * 2);
+  height: calc(var(--scr-ry) * 2);
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 50px 14px rgba(10, 4, 20, 0.7),
+    0 0 0 2px rgba(255, 190, 140, 0.32),
+    0 0 34px 12px rgba(255, 150, 90, 0.34),
+    0 0 100px 40px rgba(200, 90, 180, 0.22);
 }
