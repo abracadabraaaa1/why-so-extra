@@ -1,3 +1,6 @@
+/* Fonts are stored with the site (vendor/fonts) so it also works offline */
+@font-face { font-family: 'Luckiest Guy'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/LuckiestGuy-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/Outfit-latin.woff2') format('woff2'); }
 :root {
   /* One font for everything. To use Ellak (licensed), add its @font-face and put 'Ellak' first. */
   --font: 'Luckiest Guy', 'Outfit', system-ui, sans-serif;
