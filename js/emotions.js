@@ -47,8 +47,8 @@ export const RECIPES = {
     mouthShrugLower: 0.05, mouthRollLower: 0.05, mouthPucker: 0.05,          // AU17 pout
   },
   anger: {
-    m_angry: 0.45,
-    g_browLower: 0.15, browDownLeft: 0.075, browDownRight: 0.075,            // AU4 brows down
+    m_angry: 0.4,
+    g_browLower: 0.1, browDownLeft: 0.15, browDownRight: 0.15,               // AU4 brows down
     mouthPressLeft: 0.05, mouthPressRight: 0.05,                             // AU23/24 lips pressed
   },
 };
@@ -75,7 +75,17 @@ const RELEASE = 0.3;
 // Values ignored when comparing to learned faces: blinking and eye direction are just noise,
 // and eye squint / wide flicker with glasses (reflections on the lenses).
 const IGNORED = /^(_neutral|eyeBlink|eyeLook|eyeSquint|eyeWide)/;
-const STORE_KEY = 'tenfe3il.faces.v3';
+const STORE_KEY = 'whysoextra.faces.v4'; // new name: forgets faces learned before the anger fix
+
+// When the brows are pushed down, what looks "sad" is really anger: move it over.
+// browVote > 0 means brows down (anger), < 0 means inner brows up (sadness).
+function sortAngerFromSadness(s, browVote) {
+  const k = Math.max(0, Math.min(1, (browVote - 0.08) / 0.15)); // 0 = no angry brows, 1 = clearly angry
+  if (k <= 0) return;
+  const moved = s.sadness * k;
+  s.sadness -= moved;
+  s.anger = Math.max(s.anger, moved);
+}
 
 // Silent learning: when to keep a moment as an example of her face.
 const MODEL_KEY = { joy: 'm_happy', sadness: 'm_sad', anger: 'm_angry' };
@@ -233,18 +243,28 @@ export class EmotionReader {
       this.shapes = m;
       const change = (name) => Math.max(0, (m[name] || 0) - (this.baseline[name] || 0));
 
-      const recipe = {};
+      const recipe = {}, againstOf = {};
       for (const key of EMOTION_KEYS) {
         let forIt = 0, against = 0;
         for (const [name, weight] of Object.entries(RECIPES[key])) forIt += weight * change(name);
         for (const [name, weight] of Object.entries(AGAINST[key])) against += weight * change(name);
-        recipe[key] = t[key] = clamp01((forIt - against) * GAIN[key]);
+        recipe[key] = clamp01((forIt - against) * GAIN[key]);
+        againstOf[key] = against;
+      }
+      // Anger vs sadness: both pull the brows together and can drop the mouth corners,
+      // and the trained model often mixes them up. The brows decide (FACS):
+      // brows pushed DOWN = anger (AU4), inner brows pulled UP = sadness (AU1).
+      const browVote = (change('browDownLeft') + change('browDownRight')) / 2 - change('browInnerUp');
+      sortAngerFromSadness(recipe, browVote);
+      for (const key of EMOTION_KEYS) {
+        t[key] = recipe[key];
         // Learned face: use it when it is more confident, but the "NOT this emotion"
         // signs still apply, so a learned face can't turn a smile into anger.
         if (this.templates[key]) {
-          t[key] = Math.max(t[key], clamp01(this.templateScore(m, this.templates[key]) - against * GAIN[key]));
+          t[key] = Math.max(t[key], clamp01(this.templateScore(m, this.templates[key]) - againstOf[key] * GAIN[key]));
         }
       }
+      sortAngerFromSadness(t, browVote);
       this.autoLearn(m, recipe);
 
       for (const key of EMOTION_KEYS) t[key] = clamp01((t[key] - DEAD_ZONE) / (1 - DEAD_ZONE));
