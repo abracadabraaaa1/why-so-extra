@@ -102,7 +102,13 @@ const S = {
   flash: { color: '#ffffff', a: 0 }, clipIdx: -1, shake: '',
 };
 
-ui.introTitle.textContent = TEXT.title;
+// Home screen title: each word in its own emotion colour, slightly tilted, like hand lettering
+TEXT.title.split(' ').forEach((word, i) => {
+  const span = document.createElement('span');
+  span.className = `w w${(i % 3) + 1}`;
+  span.textContent = word;
+  ui.introTitle.append(span, ' ');
+});
 ui.endingTitle.textContent = TEXT.title;
 ui.tagline.textContent = TEXT.tagline;
 for (let i = 0; i < CAPTURE.maxOrbs; i++) ui.dots.appendChild(document.createElement('span'));
