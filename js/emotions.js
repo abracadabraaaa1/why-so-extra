@@ -41,8 +41,8 @@ export const EMOTION_KEYS = Object.keys(EMOTIONS);
 export const RECIPES = {
   joy: { mouthSmileLeft: 0.5, mouthSmileRight: 0.5 },
   sadness: {
-    m_sad: 0.45,
-    g_mouthCornerDown: 0.2, mouthFrownLeft: 0.05, mouthFrownRight: 0.05,     // AU15 corners down
+    m_sad: 0.3,  // the model often misses quieter sad faces, so the face shape counts more
+    g_mouthCornerDown: 0.35, mouthFrownLeft: 0.05, mouthFrownRight: 0.05,    // AU15 corners down
     browInnerUp: 0.1,                                                        // AU1 inner brows up
     mouthShrugLower: 0.05, mouthRollLower: 0.05, mouthPucker: 0.05,          // AU17 pout
   },
