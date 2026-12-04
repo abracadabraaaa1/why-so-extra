@@ -1,0 +1,75 @@
+# Builds the Android app (APK) automatically on GitHub's servers.
+#
+# It wraps the website (including vendor/, so the app works fully offline) in a
+# Capacitor Android project, builds WhySoExtra.apk, and publishes it on the
+# "android" release:
+#   https://github.com/abracadabraaaa1/why-so-extra/releases/download/android/WhySoExtra.apk
+#
+# Runs on every change to the main branch, or by hand from the Actions tab.
+
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Wrap the website in an Android project (Capacitor)
+        run: |
+          mkdir app && cd app
+          npm init -y > /dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          cp -r ../index.html ../style.css ../js ../vendor ../manifest.webmanifest ../icon.svg ../icon-*.png www/
+          npx cap init "Why So Extra" com.whysoextra.mirror --web-dir www
+          npx cap add android
+          # The mirror needs the camera
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.CAMERA" android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Build the APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../WhySoExtra.apk
+
+      - name: Keep the APK with this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhySoExtra-apk
+          path: WhySoExtra.apk
+
+      - name: Publish the APK for download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android
+          name: Why So Extra for Android
+          body: |
+            Android: download WhySoExtra.apk below and open it on the phone (allow installing from this source when asked). It works offline.
+            iPhone: use the website instead: https://abracadabraaaa1.github.io/why-so-extra/
+          files: WhySoExtra.apk
+          make_latest: true
