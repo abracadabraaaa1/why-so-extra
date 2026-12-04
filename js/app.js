@@ -180,6 +180,82 @@ function drawHomeMarks() {
   }
 }
 drawHomeMarks();
+
+// ---------- Home screen: grab, drag and throw the crayon marks ----------
+// Mouse or finger: a mark follows the pointer while held, keeps its speed when
+// let go, slows down with friction and bounces off the edges of the screen.
+// Moving the pointer around also nudges all marks a little (parallax).
+function makeMarksPlayful() {
+  const items = [...document.querySelectorAll('#intro .mark')].map((el, i) => ({
+    el, x: 0, y: 0, vx: 0, vy: 0, drag: null, depth: [18, 26, 14][i] || 20, px: 0, py: 0,
+  }));
+  if (!items.length) return;
+  let aimX = 0, aimY = 0; // where the pointer is, from -0.5 to 0.5
+
+  ui.intro.addEventListener('pointermove', (e) => {
+    aimX = e.clientX / innerWidth - 0.5;
+    aimY = e.clientY / innerHeight - 0.5;
+  });
+
+  for (const it of items) {
+    it.el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      it.el.setPointerCapture(e.pointerId);
+      it.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+      it.vx = it.vy = 0;
+      it.el.classList.add('grabbed');
+    });
+    it.el.addEventListener('pointermove', (e) => {
+      if (!it.drag || e.pointerId !== it.drag.id) return;
+      const now = performance.now(), dt = Math.max(8, now - it.drag.t) / 1000;
+      const dx = e.clientX - it.drag.x, dy = e.clientY - it.drag.y;
+      it.x += dx;
+      it.y += dy;
+      it.vx = it.vx * 0.4 + (dx / dt) * 0.6; // remember the throw speed
+      it.vy = it.vy * 0.4 + (dy / dt) * 0.6;
+      it.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now };
+    });
+    const release = (e) => {
+      if (!it.drag || e.pointerId !== it.drag.id) return;
+      if (performance.now() - it.drag.t > 80) it.vx = it.vy = 0; // held still: no throw
+      it.drag = null;
+      it.el.classList.remove('grabbed');
+    };
+    it.el.addEventListener('pointerup', release);
+    it.el.addEventListener('pointercancel', release);
+  }
+
+  let last = performance.now();
+  (function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!ui.intro.classList.contains('hidden')) {
+      for (const it of items) {
+        if (!it.drag) {
+          it.x += it.vx * dt;
+          it.y += it.vy * dt;
+          const friction = Math.exp(-dt * 2.4);
+          it.vx *= friction;
+          it.vy *= friction;
+          // bounce off the screen edges, keeping at least 40% of the mark visible
+          const r = it.el.getBoundingClientRect();
+          const minX = -r.width * 0.4, maxX = innerWidth - r.width * 0.6;
+          const minY = -r.height * 0.4, maxY = innerHeight - r.height * 0.6;
+          if (r.left < minX) { it.x += minX - r.left; it.vx = Math.abs(it.vx) * 0.6; }
+          if (r.left > maxX) { it.x -= r.left - maxX; it.vx = -Math.abs(it.vx) * 0.6; }
+          if (r.top < minY) { it.y += minY - r.top; it.vy = Math.abs(it.vy) * 0.6; }
+          if (r.top > maxY) { it.y -= r.top - maxY; it.vy = -Math.abs(it.vy) * 0.6; }
+        }
+        // gentle parallax: marks lean away from the pointer
+        it.px += (-aimX * it.depth - it.px) * Math.min(1, dt * 4);
+        it.py += (-aimY * it.depth - it.py) * Math.min(1, dt * 4);
+        it.el.style.translate = `${(it.x + it.px).toFixed(1)}px ${(it.y + it.py).toFixed(1)}px`;
+      }
+    }
+    requestAnimationFrame(tick);
+  })(last);
+}
+makeMarksPlayful();
 ui.endingTitle.textContent = TEXT.title;
 ui.tagline.textContent = TEXT.tagline;
 for (let i = 0; i < CAPTURE.maxOrbs; i++) ui.dots.appendChild(document.createElement('span'));
@@ -693,7 +769,7 @@ async function saveMemory() {
   o.textAlign = 'center';
   o.textBaseline = 'top';
   const titleSize = Math.round(unit * 0.09);
-  o.font = `800 ${titleSize}px Outfit, system-ui, sans-serif`;
+  o.font = `${titleSize}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
   const tw = o.measureText(TEXT.title).width;
   const grad = o.createLinearGradient(W / 2 - tw / 2, 0, W / 2 + tw / 2, 0);
   grad.addColorStop(0, EMOTIONS.joy.color);
@@ -701,12 +777,12 @@ async function saveMemory() {
   grad.addColorStop(1, EMOTIONS.sadness.color);
   o.fillStyle = grad;
   o.fillText(TEXT.title, W / 2, H * 0.06);
-  o.font = `300 ${Math.round(unit * 0.04)}px Outfit, system-ui, sans-serif`;
+  o.font = `${Math.round(unit * 0.04)}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
   o.fillStyle = '#f4f1ea';
   o.textBaseline = 'bottom';
   o.fillText(TEXT.tagline, W / 2, H * 0.93);
   if (!/^(localhost|127\.|$)/.test(location.hostname)) {
-    o.font = `600 ${Math.round(unit * 0.022)}px Outfit, system-ui, sans-serif`;
+    o.font = `${Math.round(unit * 0.022)}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
     o.fillStyle = 'rgba(244,241,234,0.55)';
     o.fillText(location.hostname, W / 2, H * 0.975);
   }
