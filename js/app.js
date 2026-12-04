@@ -13,14 +13,15 @@
 //  Interactions: facial expression (which emotion), distance to the camera
 //  (how strong it is), head tilt (tears, flames and orbs follow her head).
 
-import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+import { FaceLandmarker, FilesetResolver } from '../vendor/mediapipe/vision_bundle.js';
 import { EMOTIONS, EMOTION_KEYS, RECIPES, AGAINST, EmotionReader, faceGeometry } from './emotions.js?v=8';
-import { ExpressionModel } from './expressions.js?v=8';
+import { ExpressionModel } from './expressions.js?v=13';
 import { drawMirroredVideo, dripSmear, applyAmplifier, grade, Particles, emitEmotion, emitSparkle } from './effects.js?v=8';
 import { FrameRecorder, makeOrb, drawOrb, drawPlayback, drawCoreMemory } from './memory.js?v=8';
 
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+// Everything is stored with the site (vendor/), so the mirror also works offline and inside the app.
+const WASM_URL = new URL('../vendor/mediapipe/wasm', import.meta.url).href;
+const MODEL_URL = new URL('../vendor/mediapipe/face_landmarker.task', import.meta.url).href;
 
 // ---------- Things to fine-tune ----------
 
