@@ -44,19 +44,6 @@ const TIMING = {
   clip: 1.2,         // length of each replayed reaction
 };
 
-// "Teach it my faces": she holds each expression for a moment and the mirror learns it.
-const TEACH = {
-  prep: 2.4,         // seconds to get into the expression
-  record: 1.6,       // seconds of holding it while the mirror learns
-  steps: ['neutral', ...EMOTION_KEYS],
-  text: {
-    neutral: ['Relax your face.', 'Look straight at the mirror'],
-    joy:     ['Show me JOY.', 'Big smile'],
-    sadness: ['Show me SADNESS.', 'Mouth corners down · pout · eyebrows up in the middle'],
-    anger:   ['Show me ANGER.', 'Eyebrows down and together · lips pressed'],
-  },
-};
-
 const CAPTURE = {
   threshold: 0.5,    // how strong an emotion must be to become an orb (0..1)
   hold: 0.35,        // …for this many seconds
@@ -90,9 +77,9 @@ tmp.width = tmp.height = 640;
 const ui = {
   caption: $('caption'), label: $('emotion-label'), dots: $('orb-dots'), hint: $('hint'),
   ending: $('ending'), endingTitle: $('ending-title'), tagline: $('ending-tagline'),
-  intro: $('intro'), introTitle: $('intro-title'), start: $('start'), teach: $('teach'), note: $('intro-note'),
+  intro: $('intro'), introTitle: $('intro-title'), start: $('start'), note: $('intro-note'),
   debug: $('debug'), corner: $('corner'), restart: $('btn-restart'),
-  again: $('btn-again'), save: $('btn-save'), reteach: $('btn-reteach'),
+  again: $('btn-again'), save: $('btn-save'),
 };
 
 const reader = new EmotionReader();
@@ -164,10 +151,6 @@ function showNote(text, isError = false) {
   ui.note.classList.toggle('error', isError);
 }
 
-if (Object.keys(reader.templates).length) {
-  showNote('Your taught faces are saved in this browser. Smile, frown, get angry. Come closer to feel it more.');
-}
-
 // Apps like Instagram, TikTok or Messenger open links in their own browser,
 // which usually can't use the camera.
 const IN_APP_BROWSER = /Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|Snapchat|Line\/|LinkedInApp|Twitter/i.test(navigator.userAgent);
@@ -181,7 +164,7 @@ if (IN_APP_BROWSER) {
 
 loadModel()
   .then(() => {
-    ui.start.disabled = ui.teach.disabled = false;
+    ui.start.disabled = false;
     ui.start.textContent = TEXT.start;
   })
   .catch((e) => {
@@ -211,7 +194,7 @@ function cameraErrorMessage(e) {
 async function openCamera() {
   if (video.srcObject) { ui.intro.classList.add('hidden'); return true; }
   if (!CAMERA_POSSIBLE) return false;
-  ui.start.disabled = ui.teach.disabled = true;
+  ui.start.disabled = true;
   showNote('Opening the camera…');
   try {
     let stream;
@@ -228,7 +211,7 @@ async function openCamera() {
     await video.play();
   } catch (e) {
     console.error(e);
-    ui.start.disabled = ui.teach.disabled = false;
+    ui.start.disabled = false;
     showNote(cameraErrorMessage(e), true);
     return false;
   }
@@ -250,10 +233,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 ui.start.addEventListener('click', async () => { if (await openCamera()) restart(); });
-ui.teach.addEventListener('click', async () => { if (await openCamera()) startTeach(); });
 ui.restart.addEventListener('click', () => restart());
 ui.again.addEventListener('click', () => restart());
-ui.reteach.addEventListener('click', () => startTeach());
 ui.save.addEventListener('click', () => saveMemory());
 
 // ---------- Face tracking ----------
@@ -334,70 +315,11 @@ function restart() {
   setPhase('mirror');
 }
 
-function startTeach() {
-  S.teach = { i: 0, sums: {}, counts: {} };
-  particles.clear();
-  setPhase('teach');
-}
-
-function finishTeach() {
-  const avg = (step) => {
-    const sum = S.teach.sums[step], n = S.teach.counts[step];
-    if (!sum || !n) return null;
-    const out = {};
-    for (const name in sum) out[name] = sum[name] / n;
-    return out;
-  };
-  const neutral = avg('neutral') || {};
-  const examples = {};
-  for (const k of EMOTION_KEYS) examples[k] = avg(k);
-  const learned = reader.learn(neutral, examples);
-  const missed = EMOTION_KEYS.filter((k) => !learned.includes(k)).map((k) => EMOTIONS[k].label);
-  S.teachResult = missed.length
-    ? `I couldn't see your ${missed.join(' and ').toLowerCase()}. Make it bigger next time.`
-    : 'Got it. I know your faces now.';
-  setPhase('taught');
-}
-
 function step(dt) {
   S.t += dt;
   const f = S.face;
 
   switch (S.phase) {
-    case 'teach': {
-      const stepName = TEACH.steps[S.teach.i];
-      const [say, tip] = TEACH.text[stepName];
-      const fx = { ...ZERO };
-      if (stepName !== 'neutral') fx[stepName] = 0.3; // a hint of the emotion's colour
-      renderLive(fx, 0.6, dt);
-      drawFlash(dt);
-      setCaption(say);
-      if (S.t < TEACH.prep) {
-        setHint(f ? `${tip} · ${Math.ceil(TEACH.prep - S.t)}` : TEXT.hintNoFace);
-      } else if (S.t < TEACH.prep + TEACH.record) {
-        setHint('Hold it…');
-        if (S.blend) {
-          const sums = (S.teach.sums[stepName] ||= {});
-          for (const [name, v] of Object.entries(EmotionReader.toMap(S.blend, S.geo))) sums[name] = (sums[name] || 0) + v;
-          S.teach.counts[stepName] = (S.teach.counts[stepName] || 0) + 1;
-        }
-      } else {
-        S.teach.i++;
-        S.t = 0;
-        S.flash = { color: stepName === 'neutral' ? '#ffffff' : EMOTIONS[stepName].color, a: 0.4 };
-        if (S.teach.i >= TEACH.steps.length) finishTeach();
-      }
-      break;
-    }
-
-    case 'taught': {
-      renderLive(ZERO, 0.6, dt);
-      drawFlash(dt);
-      setCaption(S.teachResult);
-      if (S.t > 3) restart();
-      break;
-    }
-
     case 'mirror': {
       renderLive(ZERO, 0.92, dt);
       recorder.push(canvas, dt);
@@ -635,7 +557,7 @@ function drawDebug() {
   const bar = (v) => '█'.repeat(Math.round(clamp(v, 0, 1) * 20)).padEnd(20, '·');
   const lines = [`phase ${S.phase}  ${S.t.toFixed(1)}s   orbs ${S.orbs.length}   ${fps.toFixed(0)} fps`, ''];
   for (const k of EMOTION_KEYS) {
-    lines.push(`${EMOTIONS[k].label.padEnd(8)} ${bar(reader.scores[k])} ${reader.scores[k].toFixed(2)}${reader.scores[k] > CAPTURE.threshold ? '  ●' : '   '}  ${reader.templates[k] ? 'taught' : 'recipe'}`);
+    lines.push(`${EMOTIONS[k].label.padEnd(8)} ${bar(reader.scores[k])} ${reader.scores[k].toFixed(2)}${reader.scores[k] > CAPTURE.threshold ? '  ●' : '   '}  ${reader.templates[k] ? 'learned' : 'recipe'}`);
   }
   lines.push('', `capture at ${CAPTURE.threshold}`, '');
   const f = S.face;
@@ -707,14 +629,13 @@ async function saveMemory() {
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && S.phase !== 'intro') { e.preventDefault(); restart(); }
   if (e.code === 'KeyD') ui.debug.classList.toggle('hidden');
-  if (e.code === 'KeyT' && S.phase !== 'intro' && S.phase !== 'teach') startTeach();
   if (e.code === 'KeyS' && S.phase !== 'intro') saveMemory();
 });
 
 // Open the page with ?debug to show live detection values (and reach internals from the console).
 if (DEBUG) {
   ui.debug.classList.remove('hidden');
-  window.tenfe3il = { S, reader, TIMING, CAPTURE, TEACH };
+  window.whySoExtra = { S, reader, TIMING, CAPTURE };
 }
 
 // ---------- Main loop ----------
