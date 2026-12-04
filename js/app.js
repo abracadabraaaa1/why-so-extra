@@ -79,8 +79,10 @@ const ui = {
   ending: $('ending'), endingTitle: $('ending-title'), tagline: $('ending-tagline'),
   intro: $('intro'), introTitle: $('intro-title'), start: $('start'), note: $('intro-note'),
   debug: $('debug'), corner: $('corner'), restart: $('btn-restart'),
+  cornerRight: $('corner-right'), exit: $('btn-exit'), exitLabel: $('btn-exit-label'),
   again: $('btn-again'), save: $('btn-save'),
 };
+const INTRO_NOTE = ui.note.textContent;
 
 const reader = new EmotionReader();
 const expressions = new ExpressionModel(IS_MOBILE ? 0.15 : 0.08);
@@ -236,6 +238,27 @@ ui.start.addEventListener('click', async () => { if (await openCamera()) restart
 ui.restart.addEventListener('click', () => restart());
 ui.again.addEventListener('click', () => restart());
 ui.save.addEventListener('click', () => saveMemory());
+ui.exit.addEventListener('click', () => exitToStart());
+
+// Cancel / Exit: turn the camera off and go back to the start screen.
+function exitToStart() {
+  const stream = video.srcObject;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  video.srcObject = null;
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  particles.clear();
+  S.orbs = [];
+  S.pending = null;
+  updateDots();
+  setPhase('intro');
+  setCaption('');
+  setShake(0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ui.start.disabled = !landmarker;
+  showNote(INTRO_NOTE);
+  ui.intro.classList.remove('hidden');
+}
 
 // ---------- Face tracking ----------
 
@@ -294,6 +317,9 @@ function setPhase(p) {
   S.t = 0;
   ui.ending.classList.toggle('hidden', p !== 'ending');
   ui.corner.classList.toggle('hidden', p === 'ending' || p === 'intro');
+  ui.cornerRight.classList.toggle('hidden', p === 'intro');
+  ui.exitLabel.textContent = p === 'ending' ? 'Exit' : 'Cancel';
+  ui.exit.setAttribute('aria-label', p === 'ending' ? 'Exit to the start screen' : 'Cancel and go back to the start');
   ui.dots.style.opacity = ['mirror', 'takeover', 'reveal'].includes(p) ? 1 : 0;
   if (p === 'mirror') setCaption(TEXT.mirror);
   if (p === 'takeover') setCaption(TEXT.takeover);
@@ -628,6 +654,7 @@ async function saveMemory() {
 
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && S.phase !== 'intro') { e.preventDefault(); restart(); }
+  if (e.code === 'Escape' && S.phase !== 'intro') exitToStart();
   if (e.code === 'KeyD') ui.debug.classList.toggle('hidden');
   if (e.code === 'KeyS' && S.phase !== 'intro') saveMemory();
 });
