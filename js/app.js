@@ -109,6 +109,77 @@ TEXT.title.split(' ').forEach((word, i) => {
   span.textContent = word;
   ui.introTitle.append(span, ' ');
 });
+
+// ---------- Home screen art: abstract crayon marks, one per emotion ----------
+// Seeded randomness: the marks look hand-drawn but are the same on every visit.
+function seeded(seed) {
+  return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+}
+function addStroke(g, d, color, width, opacity) {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', color);
+  p.setAttribute('stroke-width', width);
+  p.setAttribute('stroke-linecap', 'round');
+  p.setAttribute('stroke-linejoin', 'round');
+  p.setAttribute('opacity', opacity);
+  g.appendChild(p);
+}
+// A loose loop drawn several times around a centre, like a quick crayon scribble.
+// spikes > 0 makes it jagged instead of smooth.
+function loopPath(rand, cx, cy, r, loops, wobble, spikes = 0) {
+  const steps = 26 * loops, pts = [];
+  const start = rand() * Math.PI * 2;
+  for (let i = 0; i <= steps; i++) {
+    const a = start + (i / 26) * Math.PI * 2;
+    const k = i / steps; // 0 → 1 along the whole scribble
+    let rr = r * (1 + (rand() - 0.5) * wobble) * (1 - 0.18 * k); // each loop a little tighter
+    if (spikes) rr *= i % 2 ? 1 + spikes : 1 - spikes;
+    const dx = Math.sin(k * Math.PI * 2) * r * 0.08, dy = Math.cos(k * Math.PI * 1.5) * r * 0.06; // hand drifts
+    pts.push([cx + dx + Math.cos(a) * rr, cy + dy + Math.sin(a) * rr * 0.92]);
+  }
+  const f = (v) => v.toFixed(1);
+  if (spikes) return 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L');
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mx)} ${f(my)}`;
+  }
+  return d;
+}
+function drawHomeMarks() {
+  const joy = document.querySelector('.m-joy g');
+  const anger = document.querySelector('.m-anger g');
+  const sad = document.querySelector('.m-sad g');
+  if (!joy || !anger || !sad) return;
+  const f = (v) => v.toFixed(1);
+
+  // Joy: a bright loop with short rays bursting outwards
+  let rand = seeded(7);
+  addStroke(joy, loopPath(rand, 100, 100, 58, 4, 0.22), '#FFC93C', 4.5, 0.85);
+  addStroke(joy, loopPath(rand, 100, 100, 42, 2, 0.14), '#FFE08A', 2.5, 0.55);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + rand() * 0.2, r1 = 72 + rand() * 6, r2 = r1 + 12 + rand() * 14;
+    addStroke(joy, `M${f(100 + Math.cos(a) * r1)} ${f(100 + Math.sin(a) * r1)}L${f(100 + Math.cos(a) * r2)} ${f(100 + Math.sin(a) * r2)}`, '#FFC93C', 3.5, 0.7);
+  }
+
+  // Anger: a jagged, overworked scribble with a few hard slashes
+  rand = seeded(21);
+  addStroke(anger, loopPath(rand, 100, 100, 58, 2, 0.12, 0.13), '#FF4B33', 4.5, 0.9);
+  addStroke(anger, loopPath(rand, 100, 100, 40, 2, 0.2, 0.18), '#FF8A3D', 2.5, 0.65);
+  addStroke(anger, 'M34 50L76 74M156 38L120 70M164 152L128 128', '#FF4B33', 5, 0.75);
+
+  // Sadness: a heavy loop that drips downwards
+  rand = seeded(33);
+  addStroke(sad, loopPath(rand, 100, 84, 56, 4, 0.18), '#4D86FF', 4.5, 0.85);
+  addStroke(sad, loopPath(rand, 100, 84, 40, 2, 0.12), '#9CC0FF', 2.5, 0.55);
+  for (let i = 0; i < 5; i++) {
+    const x = 66 + i * 17 + (rand() - 0.5) * 6, y1 = 132 + rand() * 8, len = 22 + rand() * 46;
+    addStroke(sad, `M${f(x)} ${f(y1)}q${f((rand() - 0.5) * 6)} ${f(len / 2)} 0 ${f(len)}`, '#4D86FF', 4 - i * 0.3, 0.75 - i * 0.06);
+  }
+}
+drawHomeMarks();
 ui.endingTitle.textContent = TEXT.title;
 ui.tagline.textContent = TEXT.tagline;
 for (let i = 0; i < CAPTURE.maxOrbs; i++) ui.dots.appendChild(document.createElement('span'));
