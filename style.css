@@ -196,6 +196,22 @@ button {
   transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.3s ease;
 }
 .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
+
+/* The one start button: big, with a slow glow cycling through the three emotions */
+button.primary {
+  margin-top: 10px;
+  font-size: 19px;
+  padding: 17px 44px;
+  min-width: min(100%, 280px);
+  box-shadow: 0 0 26px rgba(255, 201, 60, 0.28);
+  animation: emotion-glow 6s ease-in-out infinite;
+}
+button.primary:disabled { animation: none; box-shadow: none; }
+@keyframes emotion-glow {
+  0%, 100% { box-shadow: 0 0 28px rgba(255, 201, 60, 0.35); }
+  33%      { box-shadow: 0 0 28px rgba(255, 59, 31, 0.35); }
+  66%      { box-shadow: 0 0 28px rgba(61, 123, 255, 0.38); }
+}
 button.secondary { background: rgba(5, 5, 7, 0.3); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(244, 241, 234, 0.45); }
 button.link {
   background: none; color: var(--dim);
@@ -214,6 +230,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* ---------- Small screens ---------- */
 @media (max-width: 560px) {
   .buttons { flex-direction: column; align-items: stretch; width: min(100%, 320px); }
+  button.primary { width: min(100%, 320px); }
   .ending-bottom .buttons { width: min(100%, 300px); }
   #emotion-label { letter-spacing: 0.45em; text-indent: 0.45em; }
   #orb-dots { left: 0; right: 0; justify-content: center; top: calc(5vh + 30px + var(--safe-top)); }
@@ -248,5 +265,5 @@ button:disabled { opacity: 0.45; cursor: default; }
 #ending.hidden, .screen.hidden { display: flex; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0.01s !important; }
+  * { transition-duration: 0.01s !important; animation: none !important; }
 }
