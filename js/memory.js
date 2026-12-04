@@ -7,7 +7,7 @@
 //  that loops her own reaction. In the reveal the orbs replay without her,
 //  and at the end they merge into one "core memory" made of all her faces.
 
-import { EMOTIONS } from './emotions.js';
+import { EMOTIONS } from './emotions.js?v=7';
 
 const TAU = Math.PI * 2;
 const ORB_FPS = 10;
