@@ -7,7 +7,7 @@
 //
 //  Everything is drawn with the plain Canvas 2D API.
 
-import { EMOTIONS, EMOTION_KEYS } from './emotions.js';
+import { EMOTIONS, EMOTION_KEYS } from './emotions.js?v=7';
 
 const TAU = Math.PI * 2;
 const R = Math.random;
