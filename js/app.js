@@ -14,10 +14,10 @@
 //  (how strong it is), head tilt (tears, flames and orbs follow her head).
 
 import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-import { EMOTIONS, EMOTION_KEYS, RECIPES, AGAINST, EmotionReader, faceGeometry } from './emotions.js';
-import { ExpressionModel } from './expressions.js';
-import { drawMirroredVideo, dripSmear, applyAmplifier, grade, Particles, emitEmotion, emitSparkle } from './effects.js';
-import { FrameRecorder, makeOrb, drawOrb, drawPlayback, drawCoreMemory } from './memory.js';
+import { EMOTIONS, EMOTION_KEYS, RECIPES, AGAINST, EmotionReader, faceGeometry } from './emotions.js?v=7';
+import { ExpressionModel } from './expressions.js?v=7';
+import { drawMirroredVideo, dripSmear, applyAmplifier, grade, Particles, emitEmotion, emitSparkle } from './effects.js?v=7';
+import { FrameRecorder, makeOrb, drawOrb, drawPlayback, drawCoreMemory } from './memory.js?v=7';
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
