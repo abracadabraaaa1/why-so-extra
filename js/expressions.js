@@ -9,13 +9,13 @@
 //
 //  We crop her face using MediaPipe's points, ask the network about 10 times per second,
 //  and pass its answers on as extra values (m_happy, m_sad, m_angry…) next to the
-//  muscle values and face-shape measurements. If it can't load (no internet),
-//  the mirror still works without it.
+//  muscle values and face-shape measurements. The library and model are stored with the site
+//  (vendor/face-api), so it works offline too. If it fails to load, the mirror still works without it.
 //
 //  Library: @vladmandic/face-api (maintained version of face-api.js), TensorFlow.js inside.
 
-const LIB_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.esm.js';
-const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+const LIB_URL = new URL('../vendor/face-api/face-api.esm.js', import.meta.url).href;
+const MODEL_URL = new URL('../vendor/face-api/model', import.meta.url).href;
 const KEEP = ['happy', 'sad', 'angry', 'surprised', 'fearful'];
 const SMOOTH = 0.6;    // 1 = no smoothing
 
