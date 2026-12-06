@@ -28,7 +28,7 @@ const LAYOUT = {
   ],
 };
 
-export function initHome(root, canvas) {
+export function initHome(root, canvas, hooks = {}) {
   const ctx = canvas.getContext('2d');
   const trail = document.createElement('canvas');
   const tctx = trail.getContext('2d');
@@ -82,6 +82,7 @@ export function initHome(root, canvas) {
       });
     }
     while (echoes.length > 18) echoes.shift();
+    if (hooks.multiply) hooks.multiply(it.kind);
   }
 
   root.addEventListener('pointermove', (e) => {
@@ -107,6 +108,7 @@ export function initHome(root, canvas) {
     it.vx = it.vx * 0.4 + (dx / dt) * 0.6;
     it.vy = it.vy * 0.4 + (dy / dt) * 0.6;
     it.drag.x = e.clientX; it.drag.y = e.clientY; it.drag.t = now;
+    if (hooks.brush) hooks.brush(Math.hypot(it.vx, it.vy) / dpr, it.kind);
   });
   const release = (e) => {
     const it = items.find((i) => i.drag && i.drag.id === e.pointerId);

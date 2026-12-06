@@ -21,6 +21,7 @@ import { FrameRecorder, makeOrb, drawOrb, clipAt } from './memory.js?v=20';
 import { createCoreMemory, exportMemory } from './core.js?v=20';
 import { initHome } from './home.js?v=20';
 import { PALETTE, intensityTone } from './palette.js?v=20';
+import { Sound } from './sound.js?v=20';
 
 // Everything is stored with the site (vendor/), so the mirror also works offline and inside the app.
 const WASM_URL = new URL('../vendor/mediapipe/wasm', import.meta.url).href;
@@ -85,7 +86,7 @@ const ui = {
   intro: $('intro'), introTitle: $('intro-title'), start: $('start'), note: $('intro-note'),
   debug: $('debug'), corner: $('corner'), restart: $('btn-restart'),
   cornerRight: $('corner-right'), exit: $('btn-exit'), exitLabel: $('btn-exit-label'),
-  again: $('btn-again'), save: $('btn-save'),
+  again: $('btn-again'), save: $('btn-save'), sound: $('btn-sound'),
 };
 const INTRO_NOTE = ui.note.textContent;
 
@@ -109,7 +110,25 @@ const S = {
 
 // ---------- Home screen ----------
 // Three ink gestures you can drag, throw and tap (js/home.js), and a title sized to overflow.
-initHome(ui.intro, $('gestures'));
+const sound = new Sound();
+initHome(ui.intro, $('gestures'), {
+  brush: (speed, kind) => sound.brush(speed, kind),
+  multiply: (kind) => sound.multiply(kind),
+});
+
+// ---------- Sound ----------
+// Starts with the first tap or key press (browsers require it). The button mutes everything.
+const wakeSound = () => sound.start();
+addEventListener('pointerdown', wakeSound, true);
+addEventListener('keydown', wakeSound, true);
+function showSound() {
+  ui.sound.setAttribute('aria-pressed', String(sound.muted));
+  const label = sound.muted ? 'Turn sound on' : 'Mute sound';
+  ui.sound.setAttribute('aria-label', label);
+  ui.sound.title = label + ' (M)';
+}
+ui.sound.addEventListener('click', () => { sound.toggle(); showSound(); });
+showSound();
 function fitTitle() {
   const h1 = ui.introTitle, main = h1.querySelector('.main');
   if (!main) return;
@@ -343,13 +362,14 @@ function setPhase(p) {
   S.t = 0;
   ui.ending.classList.toggle('hidden', p !== 'ending');
   ui.corner.classList.toggle('hidden', p === 'ending' || p === 'intro');
-  ui.cornerRight.classList.toggle('hidden', p === 'intro');
+  ui.exit.classList.toggle('hidden', p === 'intro');
+  sound.setMode(p);
   ui.exitLabel.textContent = p === 'ending' ? 'Exit' : 'Cancel';
   ui.exit.setAttribute('aria-label', p === 'ending' ? 'Exit to the start screen' : 'Cancel and go back to the start');
   ui.dots.style.opacity = ['mirror', 'takeover', 'reveal'].includes(p) ? 1 : 0;
   if (p === 'mirror') setCaption(TEXT.mirror);
   if (p === 'takeover') setCaption(TEXT.takeover);
-  if (p === 'reveal') { setCaption(TEXT.absorb); S.clipIdx = -1; }
+  if (p === 'reveal') { setCaption(TEXT.absorb); S.clipIdx = -1; sound.absorb(TIMING.absorb); }
   ui.caption.classList.remove('uncanny');
   if (p === 'ending') setCaption('');
   if (p !== 'takeover') { setHint(''); setLabel(null); }
@@ -393,6 +413,7 @@ function step(dt) {
       }
 
       renderLive(fx, dt);
+      sound.setLevels(fx);
       recorder.push(liveSource, { face: S.face, fx }, dt);
       updateCapture(dt);
       drawOrbsAround(f, dt);
@@ -425,6 +446,7 @@ function step(dt) {
       if (S.t < TIMING.absorb) {
         // The memories fly back into her face…
         renderLive(ZERO, dt);
+        sound.setLevels(null);
         const k = easeInOut(S.t / TIMING.absorb);
         const cx = f ? f.center.x : W / 2, cy = f ? f.center.y : H / 2;
         const R = orbRadius(f) * (1 - k * 0.85);
@@ -437,6 +459,7 @@ function step(dt) {
           S.portrait = createCoreMemory(S.orbs, IS_MOBILE ? 720 : 960);
           S.portraitAt = now;
           setPhase('ending');
+          sound.ending(S.orbs);
           renderEnding(dt);
           break;
         }
@@ -452,6 +475,7 @@ function step(dt) {
         // the recorded reaction, shown at least as strongly as it was felt
         const fx = { ...ZERO, ...(meta && meta.fx) };
         fx[orb.key] = Math.max(fx[orb.key], 0.85 * Math.min(1.2, orb.strength + 0.25));
+        sound.setLevels(fx);
         scene.render((g) => g.drawImage(frame, 0, 0, W, H), (meta && meta.face) || orb.face, fx, dt, {
           // the real, still face shows through faintly: it is reacting without her
           afterMirror: (c) => {
@@ -559,6 +583,7 @@ function updateCapture(dt) {
       const o = makeOrb(S.pending.key, recorder, S.face || S.pending.face, W, H, now);
       S.orbs.push(o);
       S.flash = { color: intensityTone(o.key, 0.9), a: 0.3 };
+      sound.stamp(o.key, 0.7 + 0.3 * Math.min(1, o.strength));
       S.pending = null;
       S.lastCapture = now;
       updateDots();
@@ -693,6 +718,7 @@ async function saveMemory() {
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && S.phase !== 'intro') { e.preventDefault(); restart(); }
   if (e.code === 'Escape' && S.phase !== 'intro') exitToStart();
+  if (e.code === 'KeyM' && !e.repeat) { sound.toggle(); showSound(); }
   if (e.code === 'KeyD') ui.debug.classList.toggle('hidden');
   if (e.code === 'KeyS' && S.phase !== 'intro') saveMemory();
 });
@@ -700,7 +726,7 @@ addEventListener('keydown', (e) => {
 // Open the page with ?debug to show live detection values (and reach internals from the console).
 if (DEBUG) {
   ui.debug.classList.remove('hidden');
-  window.whySoExtra = { S, reader, TIMING, CAPTURE, scene };
+  window.whySoExtra = { S, reader, TIMING, CAPTURE, scene, sound };
 }
 
 // ---------- Main loop ----------
@@ -716,6 +742,7 @@ function frame(ts) {
     step(dt);
     adaptQuality(dt);
   }
+  sound.update(dt);
   if ((debugTick += dt) > 0.1) { debugTick = 0; drawDebug(); }
   requestAnimationFrame(frame);
 }

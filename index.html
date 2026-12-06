@@ -49,9 +49,12 @@
     </button>
   </div>
 
-  <!-- Top right: Cancel during a run, Exit on the final screen (back to the start screen) -->
-  <div id="corner-right" class="hidden">
-    <button id="btn-exit" class="pill" aria-label="Cancel and go back to the start">
+  <!-- Top right: sound on/off (always), and Cancel during a run / Exit on the final screen -->
+  <div id="corner-right">
+    <button id="btn-sound" class="icon" aria-pressed="false" aria-label="Mute sound" title="Mute sound (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><g class="waves"><path d="M15.5 9.2a4 4 0 0 1 0 5.6" /><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8" /></g><g class="cross"><path d="M16 9.5l5 5" /><path d="M21 9.5l-5 5" /></g></svg>
+    </button>
+    <button id="btn-exit" class="pill hidden" aria-label="Cancel and go back to the start">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
       <span id="btn-exit-label">Cancel</span>
     </button>

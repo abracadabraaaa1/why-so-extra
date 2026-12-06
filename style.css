@@ -155,9 +155,14 @@ html, body {
   position: fixed;
   top: calc(4vh + var(--safe-top));
   right: calc(14px + var(--safe-right));
-  z-index: 5;
+  display: flex; gap: 8px;
+  z-index: 20; /* above the start screen too: the mute button is always there */
 }
-#corner-right.hidden { display: none; }
+#corner-right .hidden { display: none; }
+#btn-sound .cross { display: none; }
+#btn-sound[aria-pressed="true"] .waves { display: none; }
+#btn-sound[aria-pressed="true"] .cross { display: inline; }
+#btn-sound[aria-pressed="true"] { color: var(--n2); }
 
 button.icon, button.pill {
   margin: 0;
