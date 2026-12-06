@@ -135,9 +135,19 @@ function fitTitle() {
   h1.style.setProperty('--extra-size', '100px');
   const perPx = main.getBoundingClientRect().width / 100 || 3.6;
   const tall = innerHeight > innerWidth;
-  // EXTRA is a little too wide for the screen, on purpose, but must leave room for the text below
-  let size = (innerWidth * (tall ? 1.24 : 1.08)) / perPx;
+  // EXTRA is as big as the screen allows, but the whole word and its coloured echoes stay
+  // inside equal side margins. What the animated echoes add beyond the word's box
+  // (measured over their whole animation, in px per px of font size):
+  //   left:  almost nothing (the E's side bearing absorbs anger's skew)
+  //   right: the joy echo swelling outward, ~3.7% of the word's width at its widest
+  const margin = Math.max(16, innerWidth * (tall ? 0.05 : 0.045));
+  const avail = h1.clientWidth - 2 * margin;
+  const left = 0.012, right = 0.037 * perPx;
+  let size = avail / (perPx + left + right + 0.01 * perPx); // + 1% safety
   size = Math.min(size, innerHeight * (tall ? 0.3 : 0.42));
+  const titleLeft = margin + left * size;
+  h1.style.setProperty('--title-left', `${titleLeft.toFixed(1)}px`);
+  ui.intro.style.setProperty('--title-left', `${titleLeft.toFixed(1)}px`);
   h1.style.setProperty('--extra-size', `${size.toFixed(1)}px`);
   h1.style.setProperty('--why-size', `${(size * (tall ? 0.5 : 0.36)).toFixed(1)}px`);
   ui.intro.style.setProperty('--why-size', `${(size * (tall ? 0.5 : 0.36)).toFixed(1)}px`);

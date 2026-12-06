@@ -276,7 +276,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #intro h1 {
   position: absolute;
-  left: 0; right: 0;
+  left: var(--safe-left); right: var(--safe-right);
   top: calc(5vh + var(--safe-top));
   font-family: var(--display);
   font-weight: 900;
@@ -286,7 +286,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 #intro .t-why {
   display: block;
-  margin-left: 4.5vw;
+  margin-left: var(--title-left, 4.5vw);
   font-size: var(--why-size, 8vw);
   font-stretch: 50%;
   font-weight: 820;
@@ -299,7 +299,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   display: grid;
   width: max-content;
   justify-items: start;
-  margin-left: -1.2vw;
+  margin-left: var(--title-left, 4.5vw);
   margin-top: calc(var(--extra-size, 30vw) * -0.06);
   font-size: var(--extra-size, 30vw);
   font-stretch: 150%;
@@ -345,7 +345,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #intro .sub {
   position: absolute;
-  left: calc(4.5vw + var(--safe-left));
+  left: calc(var(--title-left, 4.5vw) + var(--safe-left));
   top: calc(5vh + var(--safe-top) + var(--why-size, 8vw) * 0.8 + var(--extra-size, 30vw) * 0.86);
   font-size: clamp(11px, 1.1vw, 15px);
   font-weight: 400;
@@ -381,9 +381,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 /* Phones (portrait) */
 @media (orientation: portrait), (max-width: 700px) {
   #intro h1 { top: calc(7vh + var(--safe-top)); }
-  #intro .t-why { margin-left: 5vw; }
-  #intro .t-extra { margin-left: -2vw; }
-  #intro .sub { left: calc(5vw + var(--safe-left)); top: calc(7vh + var(--safe-top) + var(--why-size, 8vw) * 0.8 + var(--extra-size, 30vw) * 0.9); letter-spacing: 0.42em; }
+  #intro .sub { top: calc(7vh + var(--safe-top) + var(--why-size, 8vw) * 0.8 + var(--extra-size, 30vw) * 0.9); letter-spacing: 0.42em; }
   #intro .intro-body { left: 5vw; right: 5vw; width: auto; gap: 12px; bottom: calc(3.5vh + var(--safe-bottom)); }
   #intro .lede { font-size: 16px; }
   #intro button.primary { width: 100%; }
