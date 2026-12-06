@@ -23,9 +23,10 @@
 //  To tune: press D during the experience to see every value live.
 
 export const EMOTIONS = {
-  joy:     { label: 'JOY',     color: '#FFC93C' },
-  sadness: { label: 'SADNESS', color: '#3D7BFF' },
-  anger:   { label: 'ANGER',   color: '#FF3B1F' },
+  // color = the emotion's strongest readable tone (full ranges: js/palette.js)
+  joy:     { label: 'JOY',     color: '#EBA069' },
+  sadness: { label: 'SADNESS', color: '#8589AD' },
+  anger:   { label: 'ANGER',   color: '#EF6270' },
 };
 export const EMOTION_KEYS = Object.keys(EMOTIONS);
 

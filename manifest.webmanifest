@@ -1,13 +1,13 @@
 {
   "name": "Why So Extra — The Other Me",
   "short_name": "Why So Extra",
-  "description": "An interactive mirror where joy, sadness and anger take over your reflection.",
+  "description": "An interactive mirror about feeling everything out loud. My emotions are not something I do. They are who I am.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#050507",
-  "theme_color": "#050507",
+  "background_color": "#181719",
+  "theme_color": "#181719",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

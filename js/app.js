@@ -3,21 +3,24 @@
 //  Main file: camera, face tracking, the 4 phases of the experience.
 // ─────────────────────────────────────────────────────────────
 //
-//  1. MIRROR    (4 s)    a calm, grey reflection. We learn her neutral face.
-//  2. TAKEOVER  (≤13 s)  every reaction floods the mirror (Filter 1), gets exaggerated
-//                        (Filter 3) and is captured as a memory orb (Filter 2).
+//  1. MIRROR    (4 s)    the calm self: a quiet, neutral reflection. We learn her neutral face.
+//  2. TAKEOVER           every reaction overflows the reflection (js/effects.js) and a
+//                        strong one becomes a memory fragment (js/memory.js), until 6.
 //  3. REVEAL    (~5–8 s) she is asked to stay still… and the reflection keeps reacting
-//                        without her, replaying her own reactions.
-//  4. ENDING             all orbs merge into one "core memory".
+//                        without her, replaying her own reactions through the same effects.
+//  4. ENDING             all memories become one layered portrait, the core memory (js/core.js).
 //
 //  Interactions: facial expression (which emotion), distance to the camera
-//  (how strong it is), head tilt (tears, flames and orbs follow her head).
+//  (how strong it is), head position and tilt (effects and memories follow her head).
 
 import { FaceLandmarker, FilesetResolver } from '../vendor/mediapipe/vision_bundle.js';
-import { EMOTIONS, EMOTION_KEYS, RECIPES, AGAINST, EmotionReader, faceGeometry } from './emotions.js?v=8';
-import { ExpressionModel } from './expressions.js?v=13';
-import { drawMirroredVideo, dripSmear, applyAmplifier, grade, Particles, emitEmotion, emitSparkle } from './effects.js?v=8';
-import { FrameRecorder, makeOrb, drawOrb, drawPlayback, drawCoreMemory } from './memory.js?v=8';
+import { EMOTIONS, EMOTION_KEYS, RECIPES, AGAINST, EmotionReader, faceGeometry } from './emotions.js?v=20';
+import { ExpressionModel } from './expressions.js?v=20';
+import { Scene, drawMirroredVideo } from './effects.js?v=20';
+import { FrameRecorder, makeOrb, drawOrb, clipAt } from './memory.js?v=20';
+import { createCoreMemory, exportMemory } from './core.js?v=20';
+import { initHome } from './home.js?v=20';
+import { PALETTE, intensityTone } from './palette.js?v=20';
 
 // Everything is stored with the site (vendor/), so the mirror also works offline and inside the app.
 const WASM_URL = new URL('../vendor/mediapipe/wasm', import.meta.url).href;
@@ -28,6 +31,7 @@ const MODEL_URL = new URL('../vendor/mediapipe/face_landmarker.task', import.met
 const TEXT = {
   title: 'WHY SO EXTRA',
   tagline: "You don't feel things quietly.",
+  statement: 'My emotions are not something I do. They are who I am.',
   start: 'Look in the mirror',
   mirror: 'Look at yourself.',
   takeover: 'Now react.',
@@ -39,7 +43,7 @@ const TEXT = {
 };
 
 const TIMING = {
-  mirror: 4,         // seconds of calm grey mirror
+  mirror: 4,         // seconds of the calm, neutral mirror
   takeoverMax: Infinity, // no time limit: the takeover ends when 6 orbs are collected
   absorb: 1.2,       // orbs fly back into her face
   clip: 1.2,         // length of each replayed reaction
@@ -64,7 +68,7 @@ const easeOutBack = (t) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-// Phones and tablets get a lighter version (fewer pixels, fewer particles) to stay smooth.
+// Phones and tablets get a lighter version (fewer pixels, simpler effects) to stay smooth.
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
@@ -72,12 +76,12 @@ const $ = (id) => document.getElementById(id);
 const video = $('cam');
 const canvas = $('stage');
 const ctx = canvas.getContext('2d');
-const tmp = document.createElement('canvas'); // scratch canvas for the amplifier
-tmp.width = tmp.height = 640;
+const scene = new Scene(canvas, { mobile: IS_MOBILE });
+const BASE_QUALITY = scene.q;
 
 const ui = {
   caption: $('caption'), label: $('emotion-label'), dots: $('orb-dots'), hint: $('hint'),
-  ending: $('ending'), endingTitle: $('ending-title'), tagline: $('ending-tagline'),
+  ending: $('ending'), endingTitle: $('ending-title'), tagline: $('ending-tagline'), statement: $('ending-statement'),
   intro: $('intro'), introTitle: $('intro-title'), start: $('start'), note: $('intro-note'),
   debug: $('debug'), corner: $('corner'), restart: $('btn-restart'),
   cornerRight: $('corner-right'), exit: $('btn-exit'), exitLabel: $('btn-exit-label'),
@@ -88,8 +92,7 @@ const INTRO_NOTE = ui.note.textContent;
 const reader = new EmotionReader();
 const expressions = new ExpressionModel(IS_MOBILE ? 0.15 : 0.08);
 expressions.load().catch((e) => console.warn('Expression model unavailable, using face measurements only', e));
-const particles = new Particles(IS_MOBILE ? 420 : 750);
-const recorder = new FrameRecorder(1.2, 10);
+const recorder = new FrameRecorder(1.2, 10, IS_MOBILE ? 480 : 560);
 let landmarker = null;
 
 let W = 0, H = 0;
@@ -100,165 +103,33 @@ const S = {
   phase: 'intro', t: 0,
   face: null, blend: null, smooth: null, faceSeen: -9,
   orbs: [], pending: null, hold: { ...ZERO }, lastCapture: -9, blockedAt: -9, peak: { ...ZERO },
-  flash: { color: '#ffffff', a: 0 }, clipIdx: -1, shake: '',
+  flash: { color: '#ffffff', a: 0 }, clipIdx: -1,
+  portrait: null, portraitAt: 0,
 };
 
-// Home screen title: each word in its own emotion colour, slightly tilted, like hand lettering
-TEXT.title.split(' ').forEach((word, i) => {
-  const span = document.createElement('span');
-  span.className = `w w${(i % 3) + 1}`;
-  span.textContent = word;
-  ui.introTitle.append(span, ' ');
-});
-
-// ---------- Home screen art: abstract crayon marks, one per emotion ----------
-// Seeded randomness: the marks look hand-drawn but are the same on every visit.
-function seeded(seed) {
-  return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+// ---------- Home screen ----------
+// Three ink gestures you can drag, throw and tap (js/home.js), and a title sized to overflow.
+initHome(ui.intro, $('gestures'));
+function fitTitle() {
+  const h1 = ui.introTitle, main = h1.querySelector('.main');
+  if (!main) return;
+  h1.style.setProperty('--extra-size', '100px');
+  const perPx = main.getBoundingClientRect().width / 100 || 3.6;
+  const tall = innerHeight > innerWidth;
+  // EXTRA is a little too wide for the screen, on purpose, but must leave room for the text below
+  let size = (innerWidth * (tall ? 1.24 : 1.08)) / perPx;
+  size = Math.min(size, innerHeight * (tall ? 0.3 : 0.42));
+  h1.style.setProperty('--extra-size', `${size.toFixed(1)}px`);
+  h1.style.setProperty('--why-size', `${(size * (tall ? 0.5 : 0.36)).toFixed(1)}px`);
+  ui.intro.style.setProperty('--why-size', `${(size * (tall ? 0.5 : 0.36)).toFixed(1)}px`);
+  ui.intro.style.setProperty('--extra-size', `${size.toFixed(1)}px`);
 }
-function addStroke(g, d, color, width, opacity) {
-  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  p.setAttribute('d', d);
-  p.setAttribute('fill', 'none');
-  p.setAttribute('stroke', color);
-  p.setAttribute('stroke-width', width);
-  p.setAttribute('stroke-linecap', 'round');
-  p.setAttribute('stroke-linejoin', 'round');
-  p.setAttribute('opacity', opacity);
-  g.appendChild(p);
-}
-// A loose loop drawn several times around a centre, like a quick crayon scribble.
-// spikes > 0 makes it jagged instead of smooth.
-function loopPath(rand, cx, cy, r, loops, wobble, spikes = 0) {
-  const steps = 26 * loops, pts = [];
-  const start = rand() * Math.PI * 2;
-  for (let i = 0; i <= steps; i++) {
-    const a = start + (i / 26) * Math.PI * 2;
-    const k = i / steps; // 0 → 1 along the whole scribble
-    let rr = r * (1 + (rand() - 0.5) * wobble) * (1 - 0.18 * k); // each loop a little tighter
-    if (spikes) rr *= i % 2 ? 1 + spikes : 1 - spikes;
-    const dx = Math.sin(k * Math.PI * 2) * r * 0.08, dy = Math.cos(k * Math.PI * 1.5) * r * 0.06; // hand drifts
-    pts.push([cx + dx + Math.cos(a) * rr, cy + dy + Math.sin(a) * rr * 0.92]);
-  }
-  const f = (v) => v.toFixed(1);
-  if (spikes) return 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L');
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
-    d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mx)} ${f(my)}`;
-  }
-  return d;
-}
-function drawHomeMarks() {
-  const joy = document.querySelector('.m-joy g');
-  const anger = document.querySelector('.m-anger g');
-  const sad = document.querySelector('.m-sad g');
-  if (!joy || !anger || !sad) return;
-  const f = (v) => v.toFixed(1);
+fitTitle();
+document.fonts.ready.then(fitTitle);
+addEventListener('resize', fitTitle);
 
-  // Joy: a bright loop with short rays bursting outwards
-  let rand = seeded(7);
-  addStroke(joy, loopPath(rand, 100, 100, 58, 4, 0.22), '#FFC93C', 4.5, 0.85);
-  addStroke(joy, loopPath(rand, 100, 100, 42, 2, 0.14), '#FFE08A', 2.5, 0.55);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + rand() * 0.2, r1 = 72 + rand() * 6, r2 = r1 + 12 + rand() * 14;
-    addStroke(joy, `M${f(100 + Math.cos(a) * r1)} ${f(100 + Math.sin(a) * r1)}L${f(100 + Math.cos(a) * r2)} ${f(100 + Math.sin(a) * r2)}`, '#FFC93C', 3.5, 0.7);
-  }
-
-  // Anger: a jagged, overworked scribble with a few hard slashes
-  rand = seeded(21);
-  addStroke(anger, loopPath(rand, 100, 100, 58, 2, 0.12, 0.13), '#FF4B33', 4.5, 0.9);
-  addStroke(anger, loopPath(rand, 100, 100, 40, 2, 0.2, 0.18), '#FF8A3D', 2.5, 0.65);
-  addStroke(anger, 'M34 50L76 74M156 38L120 70M164 152L128 128', '#FF4B33', 5, 0.75);
-
-  // Sadness: a heavy loop that drips downwards
-  rand = seeded(33);
-  addStroke(sad, loopPath(rand, 100, 84, 56, 4, 0.18), '#4D86FF', 4.5, 0.85);
-  addStroke(sad, loopPath(rand, 100, 84, 40, 2, 0.12), '#9CC0FF', 2.5, 0.55);
-  for (let i = 0; i < 5; i++) {
-    const x = 66 + i * 17 + (rand() - 0.5) * 6, y1 = 132 + rand() * 8, len = 22 + rand() * 46;
-    addStroke(sad, `M${f(x)} ${f(y1)}q${f((rand() - 0.5) * 6)} ${f(len / 2)} 0 ${f(len)}`, '#4D86FF', 4 - i * 0.3, 0.75 - i * 0.06);
-  }
-}
-drawHomeMarks();
-
-// ---------- Home screen: grab, drag and throw the crayon marks ----------
-// Mouse or finger: a mark follows the pointer while held, keeps its speed when
-// let go, slows down with friction and bounces off the edges of the screen.
-// Moving the pointer around also nudges all marks a little (parallax).
-function makeMarksPlayful() {
-  const items = [...document.querySelectorAll('#intro .mark')].map((el, i) => ({
-    el, x: 0, y: 0, vx: 0, vy: 0, drag: null, depth: [18, 26, 14][i] || 20, px: 0, py: 0,
-  }));
-  if (!items.length) return;
-  let aimX = 0, aimY = 0; // where the pointer is, from -0.5 to 0.5
-
-  ui.intro.addEventListener('pointermove', (e) => {
-    aimX = e.clientX / innerWidth - 0.5;
-    aimY = e.clientY / innerHeight - 0.5;
-  });
-
-  for (const it of items) {
-    it.el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      it.el.setPointerCapture(e.pointerId);
-      it.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
-      it.vx = it.vy = 0;
-      it.el.classList.add('grabbed');
-    });
-    it.el.addEventListener('pointermove', (e) => {
-      if (!it.drag || e.pointerId !== it.drag.id) return;
-      const now = performance.now(), dt = Math.max(8, now - it.drag.t) / 1000;
-      const dx = e.clientX - it.drag.x, dy = e.clientY - it.drag.y;
-      it.x += dx;
-      it.y += dy;
-      it.vx = it.vx * 0.4 + (dx / dt) * 0.6; // remember the throw speed
-      it.vy = it.vy * 0.4 + (dy / dt) * 0.6;
-      it.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now };
-    });
-    const release = (e) => {
-      if (!it.drag || e.pointerId !== it.drag.id) return;
-      if (performance.now() - it.drag.t > 80) it.vx = it.vy = 0; // held still: no throw
-      it.drag = null;
-      it.el.classList.remove('grabbed');
-    };
-    it.el.addEventListener('pointerup', release);
-    it.el.addEventListener('pointercancel', release);
-  }
-
-  let last = performance.now();
-  (function tick(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    if (!ui.intro.classList.contains('hidden')) {
-      for (const it of items) {
-        if (!it.drag) {
-          it.x += it.vx * dt;
-          it.y += it.vy * dt;
-          const friction = Math.exp(-dt * 2.4);
-          it.vx *= friction;
-          it.vy *= friction;
-          // bounce off the screen edges, keeping at least 40% of the mark visible
-          const r = it.el.getBoundingClientRect();
-          const minX = -r.width * 0.4, maxX = innerWidth - r.width * 0.6;
-          const minY = -r.height * 0.4, maxY = innerHeight - r.height * 0.6;
-          if (r.left < minX) { it.x += minX - r.left; it.vx = Math.abs(it.vx) * 0.6; }
-          if (r.left > maxX) { it.x -= r.left - maxX; it.vx = -Math.abs(it.vx) * 0.6; }
-          if (r.top < minY) { it.y += minY - r.top; it.vy = Math.abs(it.vy) * 0.6; }
-          if (r.top > maxY) { it.y -= r.top - maxY; it.vy = -Math.abs(it.vy) * 0.6; }
-        }
-        // gentle parallax: marks lean away from the pointer
-        it.px += (-aimX * it.depth - it.px) * Math.min(1, dt * 4);
-        it.py += (-aimY * it.depth - it.py) * Math.min(1, dt * 4);
-        it.el.style.translate = `${(it.x + it.px).toFixed(1)}px ${(it.y + it.py).toFixed(1)}px`;
-      }
-    }
-    requestAnimationFrame(tick);
-  })(last);
-}
-makeMarksPlayful();
-ui.endingTitle.textContent = TEXT.title;
 ui.tagline.textContent = TEXT.tagline;
+ui.statement.textContent = TEXT.statement;
 for (let i = 0; i < CAPTURE.maxOrbs; i++) ui.dots.appendChild(document.createElement('span'));
 
 // Canvas resolution: sharp enough for the screen, but capped to a pixel budget
@@ -270,6 +141,7 @@ function resize() {
   W = canvas.width = Math.round(iw * k);
   H = canvas.height = Math.round(ih * k);
   recorder.resize(W, H);
+  scene.resize(W, H);
   computeLayout();
   S.smooth = null; // face positions must be re-read in the new size
 }
@@ -400,14 +272,14 @@ function exitToStart() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-  particles.clear();
+  scene.clearInk();
   S.orbs = [];
   S.pending = null;
+  S.portrait = null;
   updateDots();
   setPhase('intro');
   setCaption('');
-  setShake(0);
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = PALETTE.neutral[0];
   ctx.fillRect(0, 0, W, H);
   ui.start.disabled = !landmarker;
   showNote(INTRO_NOTE);
@@ -478,6 +350,7 @@ function setPhase(p) {
   if (p === 'mirror') setCaption(TEXT.mirror);
   if (p === 'takeover') setCaption(TEXT.takeover);
   if (p === 'reveal') { setCaption(TEXT.absorb); S.clipIdx = -1; }
+  ui.caption.classList.remove('uncanny');
   if (p === 'ending') setCaption('');
   if (p !== 'takeover') { setHint(''); setLabel(null); }
 }
@@ -490,7 +363,8 @@ function restart() {
   S.lastCapture = -9;
   S.blockedAt = -9;
   reader.reset();
-  particles.clear();
+  scene.clearInk();
+  S.portrait = null;
   updateDots();
   setPhase('mirror');
 }
@@ -501,8 +375,8 @@ function step(dt) {
 
   switch (S.phase) {
     case 'mirror': {
-      renderLive(ZERO, 0.92, dt);
-      recorder.push(canvas, dt);
+      renderLive(ZERO, dt);
+      recorder.push(liveSource, { face: S.face, fx: ZERO }, dt);
       drawFlash(dt);
       if (S.t > TIMING.mirror) setPhase('takeover');
       break;
@@ -513,16 +387,13 @@ function step(dt) {
       // Distance: closer to the mirror = stronger emotions
       const intensity = f ? clamp(mapRange(f.norm, 0.15, 0.42, 0.6, 1.4), 0.6, 1.4) : 1;
       const fx = {};
-      let total = 0;
       for (const k of EMOTION_KEYS) {
         fx[k] = Math.min(1.3, reader.scores[k] * intensity);
-        total += reader.scores[k];
         S.peak[k] = Math.max(S.peak[k], reader.scores[k]);
       }
-      const grey = 0.92 * (1 - clamp(total * 1.6, 0, 1)); // calm = grey, feeling = colour
 
-      renderLive(fx, grey, dt);
-      recorder.push(canvas, dt);
+      renderLive(fx, dt);
+      recorder.push(liveSource, { face: S.face, fx }, dt);
       updateCapture(dt);
       drawOrbsAround(f, dt);
       drawFlash(dt);
@@ -530,7 +401,7 @@ function step(dt) {
       // Text
       if (S.t > 2.5) setCaption('');
       const dom = reader.dominant();
-      setLabel(dom.value > 0.25 ? dom.key : null);
+      setLabel(dom.value > 0.25 ? dom.key : null, fx[dom.key] || 0);
       if (!f) setHint(TEXT.hintNoFace);
       else if (f.norm < 0.17) setHint(TEXT.hintCloser);
       else if (now - S.blockedAt < 1.5) setHint(TEXT.hintAnother);
@@ -541,7 +412,7 @@ function step(dt) {
       if ((full || S.t > TIMING.takeoverMax) && !S.pending) {
         if (!S.orbs.length) { // she barely reacted: keep her strongest moment anyway
           const best = EMOTION_KEYS.reduce((a, b) => (S.peak[b] > S.peak[a] ? b : a));
-          S.orbs.push(makeOrb(best, recorder, f, W, H, now, canvas));
+          S.orbs.push(makeOrb(best, recorder, f, W, H, now));
         }
         setPhase('reveal');
       }
@@ -552,53 +423,52 @@ function step(dt) {
       const n = S.orbs.length;
       const reps = n < 3 ? 2 : 1;
       if (S.t < TIMING.absorb) {
-        // The orbs fly back into her face…
-        renderLive(ZERO, 1, dt);
+        // The memories fly back into her face…
+        renderLive(ZERO, dt);
         const k = easeInOut(S.t / TIMING.absorb);
         const cx = f ? f.center.x : W / 2, cy = f ? f.center.y : H / 2;
-        const R = orbRadius(f) * (1 - k);
-        for (const o of S.orbs) drawOrb(ctx, o, o.x + (cx - o.x) * k, o.y + (cy - o.y) * k, R, now, 1 - k * 0.4);
+        const R = orbRadius(f) * (1 - k * 0.85);
+        for (const o of S.orbs) drawOrb(ctx, o, o.x + (cx - o.x) * k, o.y + (cy - o.y) * k, R, now, 1 - k * 0.7);
       } else {
-        // …and the reflection starts reacting on its own.
+        // …and the reflection starts reacting on its own, through the same emotional rendering.
         const tt = S.t - TIMING.absorb;
         const ci = Math.floor(tt / TIMING.clip);
-        if (ci >= n * reps) { setPhase('ending'); renderLive(ZERO, 1, dt); break; }
+        if (ci >= n * reps) {
+          S.portrait = createCoreMemory(S.orbs, IS_MOBILE ? 720 : 960);
+          S.portraitAt = now;
+          setPhase('ending');
+          renderEnding(dt);
+          break;
+        }
         const orb = S.orbs[ci % n];
         const local = (tt - ci * TIMING.clip) / TIMING.clip;
         if (ci !== S.clipIdx) {
           S.clipIdx = ci;
-          S.flash = { color: EMOTIONS[orb.key].color, a: 0.6 };
+          S.flash = { color: intensityTone(orb.key, 0.9), a: 0.22 };
           setCaption(TEXT.playback);
+          ui.caption.classList.add('uncanny');
         }
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, W, H);
-        drawPlayback(ctx, orb, local, W, H);
-        emitEmotion(particles, orb.key, 1.1, orb.face, dt, W, H);
-        particles.update(dt, orb.face ? orb.face.roll : 0);
-        particles.draw(ctx);
+        const { frame, meta } = clipAt(orb, local);
+        // the recorded reaction, shown at least as strongly as it was felt
+        const fx = { ...ZERO, ...(meta && meta.fx) };
+        fx[orb.key] = Math.max(fx[orb.key], 0.85 * Math.min(1.2, orb.strength + 0.25));
+        scene.render((g) => g.drawImage(frame, 0, 0, W, H), (meta && meta.face) || orb.face, fx, dt, {
+          // the real, still face shows through faintly: it is reacting without her
+          afterMirror: (c) => {
+            c.save();
+            c.globalAlpha = 0.13;
+            c.globalCompositeOperation = 'luminosity';
+            drawMirroredVideo(c, video, L, W);
+            c.restore();
+          },
+        });
       }
-      setShake(0);
       drawFlash(dt);
       break;
     }
 
     case 'ending': {
-      renderLive(ZERO, 1, dt);
-      ctx.fillStyle = `rgba(5,5,7,${0.62 * Math.min(1, S.t / 0.8)})`;
-      ctx.fillRect(0, 0, W, H);
-      const R = Math.min(W, H) * 0.24 * easeOutBack(Math.min(1, S.t / 0.9));
-      const cx = W / 2, cy = H * 0.5;
-      const n = particles.count('glint', 40, dt);
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const o = S.orbs[(Math.random() * S.orbs.length) | 0];
-        const sp = 40 + Math.random() * 90;
-        emitSparkle(particles, cx + Math.cos(a) * R * 1.06, cy + Math.sin(a) * R * 1.06,
-          Math.cos(a) * sp, Math.sin(a) * sp, EMOTIONS[o.key].color, 2 + Math.random() * 3);
-      }
-      particles.update(dt, 0);
-      particles.draw(ctx);
-      drawCoreMemory(ctx, S.orbs, cx, cy, R, now);
+      renderEnding(dt);
       drawFlash(dt);
       break;
     }
@@ -607,45 +477,57 @@ function step(dt) {
 
 // ---------- Drawing ----------
 
-// The live mirror with all emotion effects applied.
-// fx = strength of each emotion (0 = off), grey = how black-and-white.
-function renderLive(fx, grey, dt) {
+// The live mirror. fx = strength of each emotion (0 = calm).
+const liveSource = (g) => drawMirroredVideo(g, video, L, W);
+function renderLive(fx, dt) {
+  scene.render(liveSource, S.face, fx, dt);
+}
+
+// Where the core memory sits on screen: left on wide screens, centred on tall ones.
+function portraitRect() {
+  const p = S.portrait, ar = p ? p.height / p.width : 1.25;
+  if (W > H * 1.05 && W > 700) {
+    const h = H * 0.84, w = h / ar;
+    return { x: Math.max(W * 0.04, W * 0.3 - w / 2), y: H * 0.08, w, h };
+  }
+  const h = Math.min(H * 0.5, (W * 0.88) * ar), w = h / ar;
+  return { x: (W - w) / 2, y: H * 0.2, w, h };
+}
+
+// The ending: the calm room, and the portrait appearing in it, slowly breathing.
+function renderEnding(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, W, H);
-
-  drawMirroredVideo(ctx, video, L, W);
-  const f = S.face;
-  if (f) applyAmplifier(ctx, tmp, f, fx);           // Filter 3
-  if (fx.sadness > 0.02) dripSmear(ctx, fx.sadness, !IS_MOBILE); // the blur is too heavy for phones
-  grade(ctx, W, H, fx, grey);                        // Filter 1
-  for (const k of EMOTION_KEYS) emitEmotion(particles, k, fx[k], f, dt, W, H);
-  particles.update(dt, f ? f.roll : 0);
-  particles.draw(ctx);
-  setShake(fx.anger);
+  ctx.drawImage(scene.bg, 0, 0);
+  ctx.drawImage(scene.ink, 0, 0, W, H);
+  if (!S.portrait) return;
+  const r = portraitRect();
+  const k = easeInOut(Math.min(1, (now - S.portraitAt) / 1.4));
+  const breathe = 1 + 0.008 * Math.sin(now * 0.8);
+  const sc = (0.94 + 0.06 * k) * breathe;
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  ctx.globalAlpha = k;
+  ctx.drawImage(S.portrait, cx - (r.w * sc) / 2, cy - (r.h * sc) / 2, r.w * sc, r.h * sc);
+  // one exposure keeps drifting: the portrait is still reacting
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.1 * k;
+  const d = 1.03 + 0.015 * Math.sin(now * 0.55);
+  ctx.drawImage(S.portrait, cx - (r.w * sc * d) / 2, cy - (r.h * sc * d) / 2 - r.h * 0.012, r.w * sc * d, r.h * sc * d);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
 }
 
-// Anger shakes the whole mirror (done with CSS so the tracking isn't affected).
-function setShake(anger) {
-  let t = '';
-  if (anger > 0.05) {
-    const amp = 16 * Math.pow(Math.min(anger, 1.3), 1.5);
-    t = `translate(${((Math.random() - 0.5) * amp).toFixed(1)}px, ${((Math.random() - 0.5) * amp).toFixed(1)}px) scale(1.04)`;
-  }
-  if (t !== S.shake) { canvas.style.transform = t; S.shake = t; }
-}
-
+// A soft bloom of colour when a memory is made (never a bright flash).
 function drawFlash(dt) {
   if (S.flash.a <= 0) return;
   ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = S.flash.a;
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = Math.min(0.3, S.flash.a);
   ctx.fillStyle = S.flash.color;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  S.flash.a -= dt * 2.2;
+  S.flash.a -= dt * 0.9;
 }
 
 const orbRadius = (f) => clamp(f ? f.width * 0.16 : H * 0.06, H * 0.045, H * 0.1);
@@ -674,9 +556,9 @@ function updateCapture(dt) {
   if (S.pending) {
     S.pending.t -= dt;
     if (S.pending.t <= 0) {
-      const o = makeOrb(S.pending.key, recorder, S.face || S.pending.face, W, H, now, canvas);
+      const o = makeOrb(S.pending.key, recorder, S.face || S.pending.face, W, H, now);
       S.orbs.push(o);
-      S.flash = { color: EMOTIONS[o.key].color, a: 0.45 };
+      S.flash = { color: intensityTone(o.key, 0.9), a: 0.3 };
       S.pending = null;
       S.lastCapture = now;
       updateDots();
@@ -713,20 +595,39 @@ function setHint(text) {
   if (ui.hint.textContent !== text) ui.hint.textContent = text;
 }
 
-function setLabel(key) {
-  if (ui.label._key === key) return;
+// The emotion's name takes the emotion's shape: joy stretches wide, anger is
+// compressed and heavy, sadness is thin, spaced out and sinking.
+const LABEL_SHAPE = {
+  joy:     (v) => ({ wd: 100 + 50 * v, wg: 500 + 400 * v, ls: 0.05 + 0.35 * v, dy: -6 * v, sk: 0 }),
+  anger:   (v) => ({ wd: 90 - 40 * v, wg: 650 + 250 * v, ls: 0.06 - 0.1 * v, dy: 0, sk: -10 * v }),
+  sadness: (v) => ({ wd: 85 - 20 * v, wg: 420 - 250 * v, ls: 0.25 + 0.45 * v, dy: 14 * v, sk: 0 }),
+};
+function setLabel(key, value = 0) {
+  if (!key) {
+    if (ui.label._key !== null) { ui.label._key = null; ui.label.style.opacity = 0; }
+    return;
+  }
+  const v = Math.round(clamp(value, 0, 1) * 20) / 20;
+  if (ui.label._key === key && ui.label._v === v) return;
+  if (ui.label._key !== key) ui.label.textContent = EMOTIONS[key].label;
   ui.label._key = key;
-  if (!key) { ui.label.style.opacity = 0; return; }
-  ui.label.textContent = EMOTIONS[key].label;
-  ui.label.style.color = EMOTIONS[key].color;
-  ui.label.style.opacity = 1;
+  ui.label._v = v;
+  const sh = LABEL_SHAPE[key](v);
+  const st = ui.label.style;
+  st.setProperty('--wd', `${sh.wd}%`);
+  st.setProperty('--wg', sh.wg);
+  st.setProperty('--ls', `${sh.ls}em`);
+  st.setProperty('--dy', `${sh.dy}px`);
+  st.setProperty('--sk', `${sh.sk}deg`);
+  st.color = intensityTone(key, v);
+  st.opacity = 0.35 + 0.65 * v;
 }
 
 function updateDots() {
   [...ui.dots.children].forEach((d, i) => {
     const o = S.orbs[i];
     d.className = o ? 'on' : '';
-    d.style.color = o ? EMOTIONS[o.key].color : '';
+    d.style.color = o ? intensityTone(o.key, 0.85) : '';
   });
 }
 
@@ -742,6 +643,7 @@ function drawDebug() {
   lines.push('', `capture at ${CAPTURE.threshold}`, '');
   const f = S.face;
   lines.push(f ? `distance ${f.norm.toFixed(2)}   tilt ${((f.roll * 180) / Math.PI).toFixed(0)}°` : 'no face');
+  lines.push(`detail ${scene.q.toFixed(2)}`);
   const r = expressions.raw;
   lines.push(r
     ? `model    happy ${r.happy.toFixed(2)}  sad ${r.sad.toFixed(2)}  angry ${r.angry.toFixed(2)}  neutral ${r.neutral.toFixed(2)}`
@@ -759,34 +661,16 @@ function drawDebug() {
 
 // ---------- Saving / sharing the core memory ----------
 
-// Builds a picture of the mirror with the title and tagline on it, then opens the
-// phone's share sheet (save to photos, send on WhatsApp…) or downloads it on a computer.
+// Builds a 4:5 print of the core memory with the title and the ending words, then
+// opens the phone's share sheet (save to photos, send on WhatsApp…) or downloads it.
 async function saveMemory() {
-  const out = document.createElement('canvas');
-  out.width = W; out.height = H;
-  const o = out.getContext('2d');
-  o.drawImage(canvas, 0, 0);
-  const unit = Math.min(W, H);
-  o.textAlign = 'center';
-  o.textBaseline = 'top';
-  const titleSize = Math.round(unit * 0.09);
-  o.font = `${titleSize}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
-  const tw = o.measureText(TEXT.title).width;
-  const grad = o.createLinearGradient(W / 2 - tw / 2, 0, W / 2 + tw / 2, 0);
-  grad.addColorStop(0, EMOTIONS.joy.color);
-  grad.addColorStop(0.5, EMOTIONS.anger.color);
-  grad.addColorStop(1, EMOTIONS.sadness.color);
-  o.fillStyle = grad;
-  o.fillText(TEXT.title, W / 2, H * 0.06);
-  o.font = `${Math.round(unit * 0.04)}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
-  o.fillStyle = '#f4f1ea';
-  o.textBaseline = 'bottom';
-  o.fillText(TEXT.tagline, W / 2, H * 0.93);
-  if (!/^(localhost|127\.|$)/.test(location.hostname)) {
-    o.font = `${Math.round(unit * 0.022)}px "Luckiest Guy", Outfit, system-ui, sans-serif`;
-    o.fillStyle = 'rgba(244,241,234,0.55)';
-    o.fillText(location.hostname, W / 2, H * 0.975);
-  }
+  let portrait = S.portrait;
+  if (!portrait && S.orbs.length) portrait = createCoreMemory(S.orbs, IS_MOBILE ? 720 : 960);
+  if (!portrait) portrait = canvas;
+  const out = await exportMemory(portrait, {
+    title: TEXT.title, tagline: TEXT.tagline, statement: TEXT.statement,
+    host: /^(localhost|127\.|$)/.test(location.hostname) ? '' : location.hostname,
+  });
 
   const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
   if (!blob) return;
@@ -816,7 +700,7 @@ addEventListener('keydown', (e) => {
 // Open the page with ?debug to show live detection values (and reach internals from the console).
 if (DEBUG) {
   ui.debug.classList.remove('hidden');
-  window.whySoExtra = { S, reader, TIMING, CAPTURE };
+  window.whySoExtra = { S, reader, TIMING, CAPTURE, scene };
 }
 
 // ---------- Main loop ----------
@@ -830,8 +714,18 @@ function frame(ts) {
   if (S.phase !== 'intro') {
     detect(ts);
     step(dt);
+    adaptQuality(dt);
   }
   if ((debugTick += dt) > 0.1) { debugTick = 0; drawDebug(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// If the device struggles, the effects get simpler (fewer echoes, fragments and marks)
+// so the face tracking stays smooth. If it copes, detail comes back.
+let slowFor = 0, fastFor = 0;
+function adaptQuality(dt) {
+  if (fps < 38) { slowFor += dt; fastFor = 0; } else if (fps > 54) { fastFor += dt; slowFor = 0; } else { slowFor = fastFor = 0; }
+  if (slowFor > 2 && scene.q > 0.4) { scene.q = Math.max(0.4, scene.q - 0.15); slowFor = 0; }
+  if (fastFor > 5 && scene.q < BASE_QUALITY) { scene.q = Math.min(BASE_QUALITY, scene.q + 0.1); fastFor = 0; }
+}

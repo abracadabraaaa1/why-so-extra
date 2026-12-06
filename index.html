@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Why So Extra — The Other Me</title>
-  <meta name="description" content="An interactive mirror that shows what happens inside when you react. Joy, sadness and anger take over your reflection — live, in your browser.">
-  <meta name="theme-color" content="#050507">
+  <meta name="description" content="An interactive mirror about feeling everything out loud. Joy, sadness and anger overflow your reflection — live, in your browser.">
+  <meta name="theme-color" content="#181719">
   <meta name="color-scheme" content="dark">
 
   <!-- Link previews (WhatsApp, Instagram, iMessage…) -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Why So Extra — The Other Me">
-  <meta property="og:description" content="What happens when your reflection feels everything out loud? An interactive emotion mirror.">
+  <meta property="og:description" content="My emotions are not something I do. They are who I am. An interactive emotion mirror.">
   <meta property="og:url" content="https://abracadabraaaa1.github.io/why-so-extra/">
   <meta property="og:image" content="https://abracadabraaaa1.github.io/why-so-extra/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -24,26 +24,20 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="preload" href="vendor/fonts/Anybody-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <!-- The camera feed (hidden). Everything you see is drawn on the canvas. -->
   <video id="cam" playsinline muted autoplay></video>
 
-  <!-- The projection room: the mirror is projected onto an oval screen -->
-  <div id="room" aria-hidden="true">
-    <div class="floor"></div>
-    <div class="beam"></div>
-    <div class="lamp"></div>
-  </div>
+  <!-- The room, the mirror and the reflection are all drawn here -->
   <canvas id="stage" aria-label="Your reflection"></canvas>
-  <div id="screen-rim" aria-hidden="true"></div>
 
   <!-- Text layer on top of the mirror -->
   <div id="hud" aria-live="polite">
     <div id="emotion-label"></div>
-    <div id="orb-dots" aria-hidden="true"></div>
+    <div id="orb-dots" aria-label="Memories collected"></div>
     <div id="caption"></div>
     <div id="hint"></div>
   </div>
@@ -65,9 +59,10 @@
 
   <!-- Final screen (the core memory itself is drawn on the canvas) -->
   <div id="ending" class="hidden">
-    <h2 id="ending-title"></h2>
+    <h2 id="ending-title" aria-label="Why So Extra"><span class="t-why">WHY SO</span> <span class="t-extra">EXTRA</span></h2>
     <div class="ending-bottom">
       <p id="ending-tagline"></p>
+      <p id="ending-statement"></p>
       <div class="buttons">
         <button id="btn-again">Look again</button>
         <button id="btn-save" class="secondary">Save my memory</button>
@@ -77,42 +72,35 @@
 
   <!-- Start screen -->
   <main id="intro" class="screen">
-    <!-- Crayon texture: wobbly edges + grainy fill, used by every doodle -->
-    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
-      <defs>
-        <filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="wobble" />
-          <feDisplacementMap in="SourceGraphic" in2="wobble" scale="5" xChannelSelector="R" yChannelSelector="G" result="drawn" />
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="9" result="grain" />
-          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 0 0 0 1.25" result="speckle" />
-          <feComposite in="drawn" in2="speckle" operator="in" />
-        </filter>
-      </defs>
-    </svg>
+    <!-- Three ink gestures: joy, anger, sadness (drawn by js/home.js). Drag, throw or tap them. -->
+    <canvas id="gestures" aria-hidden="true"></canvas>
 
-    <!-- Abstract crayon marks, one per emotion (drawn by js/app.js) -->
-    <div class="marks" aria-hidden="true">
-      <svg class="mark m-joy" viewBox="0 0 200 200"><g filter="url(#crayon)"></g></svg>
-      <svg class="mark m-anger" viewBox="0 0 200 200"><g filter="url(#crayon)"></g></svg>
-      <svg class="mark m-sad" viewBox="0 0 200 200"><g filter="url(#crayon)"></g></svg>
+    <h1 id="intro-title" aria-label="Why So Extra">
+      <span class="t-why" aria-hidden="true">WHY SO</span>
+      <span class="t-extra" aria-hidden="true">
+        <span class="echo e-sad">EXTRA</span>
+        <span class="echo e-anger">EXTRA</span>
+        <span class="echo e-joy">EXTRA</span>
+        <span class="main">EXTRA</span>
+      </span>
+    </h1>
+    <p class="sub">The Other Me</p>
+
+    <div class="intro-body">
+      <p class="lede">Some people feel things quietly. Some feel everything, out loud.<br>Look into the mirror and let your emotions take the controls.</p>
+      <button id="start" class="primary" disabled>Loading…</button>
+      <p class="small" id="intro-note">Smile, frown, get angry. Come closer to feel it more.</p>
+      <footer class="credits">
+        <p>Everything runs on your device. Your camera image never leaves it.</p>
+        <p>A <em>Dark Self</em> project · Face tracking: MediaPipe · Expressions: face-api.js</p>
+      </footer>
     </div>
-    <div class="intro-top">
-      <h1 id="intro-title"></h1>
-      <p class="sub">The Other Me</p>
-    </div>
-    <p class="lede">Some people feel things quietly. Some feel everything, out loud.<br>Look into the mirror and let your emotions take the controls.</p>
-    <button id="start" class="primary" disabled>Loading…</button>
-    <p class="small" id="intro-note">Smile, frown, get angry. Come closer to feel it more.</p>
-    <footer class="credits">
-      <p>Everything runs on your device. Your camera image never leaves it.</p>
-      <p>A <em>Dark Self</em> project · Face tracking: MediaPipe · Expressions: face-api.js</p>
-    </footer>
   </main>
 
   <!-- Live detection values (open the page with ?debug, or press D) -->
   <pre id="debug" class="hidden"></pre>
 
   <noscript><p class="noscript">This mirror needs JavaScript to run.</p></noscript>
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=20"></script>
 </body>
 </html>

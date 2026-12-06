@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Why So Extra: two overlapping reflections, the self and the other me.
+       Where they overlap is the emotion: it belongs to both. -->
   <defs>
-    <radialGradient id="shine" cx="38%" cy="32%" r="70%">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
-      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
+    <ellipse id="self" cx="214" cy="270" rx="116" ry="156" transform="rotate(-8 214 270)"/>
+    <ellipse id="other" cx="300" cy="238" rx="116" ry="156" transform="rotate(8 300 238)"/>
+    <clipPath id="in-self"><use href="#self"/></clipPath>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#050507"/>
-  <path d="M256 256 L256 106 A150 150 0 0 1 385.9 331 Z" fill="#FFC93C"/>
-  <path d="M256 256 L385.9 331 A150 150 0 0 1 126.1 331 Z" fill="#FF3B1F"/>
-  <path d="M256 256 L126.1 331 A150 150 0 0 1 256 106 Z" fill="#3D7BFF"/>
-  <circle cx="256" cy="256" r="150" fill="url(#shine)"/>
-  <circle cx="256" cy="256" r="166" fill="none" stroke="#f4f1ea" stroke-opacity="0.85" stroke-width="10"/>
+  <rect width="512" height="512" rx="112" fill="#181719"/>
+  <use href="#self" fill="#E5DED6"/>
+  <use href="#other" fill="#EF6270" clip-path="url(#in-self)"/>
+  <use href="#other" fill="none" stroke="#E5DED6" stroke-width="24"/>
 </svg>
