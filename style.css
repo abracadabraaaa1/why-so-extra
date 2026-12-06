@@ -262,8 +262,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   #emotion-label { letter-spacing: 0.45em; text-indent: 0.45em; }
   #orb-dots { left: 0; right: 0; justify-content: center; top: calc(5vh + 30px + var(--safe-top)); }
   #orb-dots span { width: 10px; height: 10px; }
-  button.pill { width: 44px; padding: 0; justify-content: center; }
-  button.pill span { display: none; }
+  button.pill { padding: 0 14px 0 11px; gap: 6px; font-size: 14px; }
   #hint { font-size: 12px; letter-spacing: 0.16em; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
